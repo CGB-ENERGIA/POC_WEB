@@ -1506,6 +1506,7 @@ const donutWeekly = computed(() => {
   const donutData = [1, 2, 3, 4].map((s, i) => ({
     value: bySemana.value[s] ?? 0,
     name: `${s}ª Semana`,
+    labelLine: { show: (bySemana.value[s] ?? 0) > 0 },
     itemStyle: {
       color: semColors[i],
       opacity: semanasNum.value.includes(s) ? 1 : 0.35,
@@ -1539,25 +1540,25 @@ const donutWeekly = computed(() => {
     },
     series: [{
       type: "pie" as const,
-      radius: ["50%", "74%"],
+      radius: ["40%", "60%"],
       center: ["50%", "44%"],
-      avoidLabelOverlap: false,
+      avoidLabelOverlap: true,
       cursor: "pointer",
-      // Rótulo de dados dentro de cada fatia: quantidade + % do mês (fatias vazias sem rótulo).
+      // Rótulo de dados fora de cada fatia: quantidade + % do mês (fatias vazias sem rótulo).
       label: {
         show: true,
-        position: "inside" as const,
+        position: "outside" as const,
         formatter: (p: { value: unknown; percent: number }) => {
           const v = numVal(p.value);
           if (!v) return "";
           return `{v|${v}}\n{p|${(p.percent ?? 0).toFixed(0)}%}`;
         },
         rich: {
-          v: { fontSize: 13, fontWeight: "bold" as const, color: "#fff", lineHeight: 16 },
-          p: { fontSize: 10, color: "rgba(255,255,255,.9)", lineHeight: 13 },
+          v: { fontSize: 13, fontWeight: "bold" as const, color: chartInk.title, lineHeight: 16, align: "center" as const },
+          p: { fontSize: 10, color: chartInk.muted, lineHeight: 13, align: "center" as const },
         },
       },
-      labelLine: { show: false },
+      labelLine: { show: true, length: 8, length2: 8, lineStyle: { color: chartInk.faint } },
       itemStyle: { borderRadius: 8, borderColor: "#fff", borderWidth: 3 },
       emphasis: {
         scale: true,
