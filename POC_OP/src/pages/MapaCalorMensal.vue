@@ -299,11 +299,11 @@
             <q-card-section class="q-pa-sm q-pb-none">
               <div class="heat-card-title">Evolução Mensal de Inconformidades</div>
               <div class="heat-card-sub">
-                Total por mês{{ viz.cat ? ` · destaque: ${viz.cat}` : "" }} — clique no ponto para filtrar o mês
+                Inconformidades por categoria{{ viz.cat ? ` · destaque: ${viz.cat}` : "" }} — clique na categoria ou no ponto para filtrar
               </div>
             </q-card-section>
             <q-card-section class="q-pa-sm q-pt-xs">
-              <v-chart class="linha-mensal" :option="linhaMensal" autoresize @click="onLinhaClick" />
+              <v-chart class="linha-mensal" :option="linhaMensal" autoresize @click="onLinhaClick" @legendselectchanged="onLinhaLegenda" />
             </q-card-section>
           </q-card>
         </div>
@@ -594,41 +594,74 @@ const baseColTotals = computed(() =>
 const baseTotalInc = computed(() => baseColTotals.value.reduce((s, v) => s + v, 0));
 function rowSum(values: number[]) { return values.reduce((s, v) => s + v, 0); }
 
-// ─── Evolução mensal (gráfico de linha) ──────────────────────────────────────
+// ─── Evolução mensal (gráfico de linha, uma linha por categoria) ─────────────
+const CAT_CORES: Record<string, string> = {
+  "APR": "#3b82f6",
+  "Epi, Epc e Ferramentas": "#f97316",
+  "Padrinho de Segurança": "#a855f7",
+  "Procedimento": "#ef4444",
+  "Regras de Ouro": "#eab308",
+  "Trabalho em Altura": "#14b8a6",
+  "Veículos e Equipamentos": "#22c55e",
+  "Repúblicas": "#ec4899",
+  "Estruturas e Instalações Prediais": "#0ea5e9",
+  "Outras categorias": "#94a3b8",
+};
 const linhaMensal = computed(() => {
   const sel = selectedMeses.value;
-  const catRow = viz.cat ? catData.value.find((r) => r.label === viz.cat) : null;
-  const ponto = (v: number, i: number, cor: string) => ({
-    value: v,
-    symbolSize: sel.includes(i + 1) ? 11 : 7,
-    itemStyle: { color: cor, borderColor: chartInk.halo, borderWidth: 2, opacity: !sel.length || sel.includes(i + 1) ? 1 : 0.45 },
-  });
-  const series: Record<string, unknown>[] = [{
-    name: "Total de inconformidades",
-    type: "line",
-    smooth: 0.25,
-    data: colTotals.value.map((v, i) => ponto(v, i, "#8B1C2B")),
-    lineStyle: { width: 3, color: "#8B1C2B" },
-    areaStyle: { color: "rgba(139,28,43,.10)" },
-    label: { show: true, position: "top", color: chartInk.title, fontWeight: "bold", fontSize: 11, formatter: (p: { value: number }) => (p.value ? String(p.value) : "") },
-    cursor: "pointer",
-  }];
-  if (catRow) {
-    series.push({
-      name: viz.cat,
+  const ativa = viz.cat;
+  const rows = catData.value;
+  const totais: Record<string, number> = {};
+  rows.forEach((r) => { totais[r.label] = rowSum(r.values); });
+  const series = rows.map((r) => {
+    const cor = CAT_CORES[r.label] ?? "#94a3b8";
+    const foco = !ativa || ativa === r.label;
+    return {
+      name: r.label,
       type: "line",
       smooth: 0.25,
-      data: catRow.values.map((v, i) => ponto(v, i, "#d97706")),
-      lineStyle: { width: 2, type: "dashed", color: "#d97706" },
-      label: { show: true, position: "bottom", color: "#b45309", fontSize: 10, formatter: (p: { value: number }) => (p.value ? String(p.value) : "") },
+      symbol: "circle",
+      z: ativa === r.label ? 5 : 2,
+      data: r.values.map((v, i) => ({
+        value: v,
+        symbolSize: sel.includes(i + 1) && foco ? 10 : 6,
+        itemStyle: { color: cor, borderColor: chartInk.halo, borderWidth: 1.5 },
+      })),
+      lineStyle: { width: ativa === r.label ? 3.5 : 2, color: cor, opacity: foco ? 1 : 0.15 },
+      itemStyle: { color: cor, opacity: foco ? 1 : 0.15 },
+      label: {
+        show: ativa === r.label,
+        position: "top",
+        color: chartInk.title, fontWeight: "bold", fontSize: 11,
+        formatter: (p: { value: number }) => (p.value ? String(p.value) : ""),
+      },
+      emphasis: { focus: "series" },
       cursor: "pointer",
-    });
-  }
+    };
+  });
   return {
-    grid: { left: 40, right: 20, top: catRow ? 40 : 28, bottom: 28 },
-    legend: catRow ? { top: 0, right: 10, textStyle: { color: chartInk.muted, fontSize: 11 }, itemWidth: 14, itemHeight: 8 } : undefined,
+    grid: { left: 40, right: 230, top: 20, bottom: 28 },
+    legend: {
+      type: "scroll",
+      orient: "vertical",
+      right: 8,
+      top: "middle",
+      icon: "roundRect",
+      itemWidth: 14, itemHeight: 8, itemGap: 10,
+      selected: Object.fromEntries(rows.map((r) => [r.label, true])),
+      formatter: (n: string) => `{n|${n}}{t|${totais[n] ?? 0}}`,
+      textStyle: {
+        color: chartInk.muted, fontSize: 12,
+        rich: {
+          n: { width: 165, color: chartInk.muted, fontSize: 12 },
+          t: { width: 30, align: "right", color: chartInk.title, fontWeight: "bold", fontSize: 12 },
+        },
+      },
+      pageTextStyle: { color: chartInk.muted },
+    },
     tooltip: {
       trigger: "axis",
+      order: "valueDesc",
       backgroundColor: chartInk.tipBg,
       borderColor: chartInk.tipBorder,
       textStyle: { color: chartInk.tipText, fontSize: 12 },
@@ -655,8 +688,13 @@ const linhaMensal = computed(() => {
   };
 });
 
-function onLinhaClick(p: { dataIndex?: number }) {
-  if (typeof p.dataIndex === "number") toggleMes(p.dataIndex + 1);
+// Clique no ponto: filtra categoria + mês (igual à célula da tabela)
+function onLinhaClick(p: { seriesName?: string; dataIndex?: number }) {
+  if (p.seriesName && typeof p.dataIndex === "number") onCatCell(p.seriesName, p.dataIndex + 1);
+}
+// Clique na legenda: seleciona a categoria (não esconde a linha)
+function onLinhaLegenda(e: { name: string }) {
+  toggleCat(e.name);
 }
 
 const totalInc = computed(() => {
@@ -812,7 +850,7 @@ $inactive-text:#475569;
   text-align: center; padding: 8px 0 4px;
 }
 .linha-mensal {
-  height: 280px;
+  height: 320px;
   width: 100%;
 }
 
