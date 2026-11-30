@@ -518,18 +518,21 @@ function exportarExcel() {
 
 // ─── Colunas da tabela ───────────────────────────────────────────────────────
 
+/** Largura fixa (px) da coluna; a Inconformidade fica sem largura e ocupa o espaço que sobra. */
+const larg = (px: number) => ({ style: `width:${px}px`, headerStyle: `width:${px}px` });
+
 const colunas = [
-  { name: "num",           label: "#",              field: "num",           align: "center" as const, sortable: false },
-  { name: "mes",           label: "Mês",           field: "mes",           align: "center" as const, sortable: true  },
-  { name: "dataFoto",      label: "Data da foto",   field: "dataFoto",      align: "center" as const, sortable: true,
+  { name: "num",           label: "#",              field: "num",           align: "center" as const, sortable: false, ...larg(44)  },
+  { name: "mes",           label: "Mês",           field: "mes",           align: "center" as const, sortable: true,  ...larg(58)  },
+  { name: "dataFoto",      label: "Data da foto",   field: "dataFoto",      align: "center" as const, sortable: true,  ...larg(130),
     sort: (_a: string, _b: string, ra: { dataFotoIso: string }, rb: { dataFotoIso: string }) => ra.dataFotoIso.localeCompare(rb.dataFotoIso) },
-  { name: "observador",    label: "Observador",     field: "observador",    align: "center" as const, sortable: true  },
-  { name: "equipe",        label: "Equipe",         field: "equipe",        align: "center" as const, sortable: true  },
-  { name: "base",          label: "Base",           field: "base",          align: "center" as const, sortable: true  },
-  { name: "gerencia",      label: "Gerência",       field: "gerencia",      align: "center" as const, sortable: true  },
-  { name: "categoria",     label: "Categoria",      field: "categoria",     align: "center" as const, sortable: true  },
-  { name: "inconformidade",label: "Inconformidade", field: "inconformidade",align: "center" as const, sortable: false },
-  { name: "status",        label: "Status",         field: "resolvido",     align: "center" as const, sortable: true  },
+  { name: "observador",    label: "Observador",     field: "observador",    align: "center" as const, sortable: true,  ...larg(120) },
+  { name: "equipe",        label: "Equipe",         field: "equipe",        align: "center" as const, sortable: true,  ...larg(120) },
+  { name: "base",          label: "Base",           field: "base",          align: "center" as const, sortable: true,  ...larg(64)  },
+  { name: "gerencia",      label: "Gerência",       field: "gerencia",      align: "center" as const, sortable: true,  ...larg(130) },
+  { name: "categoria",     label: "Categoria",      field: "categoria",     align: "center" as const, sortable: true,  ...larg(160) },
+  { name: "inconformidade",label: "Inconformidade", field: "inconformidade",align: "left" as const,   sortable: false },
+  { name: "status",        label: "Status",         field: "resolvido",     align: "center" as const, sortable: true,  ...larg(130) },
 ];
 </script>
 
@@ -801,10 +804,17 @@ $brand: #8B1C2E;
   :deep(td) { color: #333; }
 
   :deep(tr:nth-child(even) td) { background: #fafafa; }
+
+  // Colunas com largura fixa e a Inconformidade ocupando o resto: a tabela cabe na tela sem cortar o Status.
+  :deep(table) { table-layout: fixed; width: 100%; min-width: 1100px; }
+  :deep(th), :deep(td) {
+    padding: 6px 10px;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
 }
 
 .inconformidade-cell {
-  max-width: 460px;
   white-space: normal;
   line-height: 1.35;
   font-size: .82rem;
