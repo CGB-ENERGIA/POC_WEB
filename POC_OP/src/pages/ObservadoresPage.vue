@@ -380,7 +380,7 @@ import { GridComponent, TooltipComponent, LegendComponent } from "echarts/compon
 import VChart from "vue-echarts";
 import { chartInk } from "@/lib/chart-ink";
 import { useChecklistData, fmtN } from "@/composables/useChecklistData";
-import { filterByGerencia, filterByGerente, semanaDaSub, indexEmployees, matchSubmissionToEmployee, filterByCoordenador, contagemItens } from "@/lib/dashboard";
+import { filterByGerencia, filterByGerente, semanaDaSub, indexEmployees, matchSubmissionToEmployee, filterByCoordenador } from "@/lib/dashboard";
 import { lerTipoPoc, salvarTipoPoc } from "@/lib/tipo-poc";
 
 use([CanvasRenderer, BarChart, PieChart, GridComponent, TooltipComponent, LegendComponent]);
@@ -421,6 +421,7 @@ const {
   load,
   submissions,
   responses,
+  contagens,
   employees,
   gerentesOpts,
   coordenadoresOpts,
@@ -541,6 +542,13 @@ function respsOf(subs: typeof submissions.value, omitCat = false) {
   return r;
 }
 
+/** Contagens prontas do banco (todas as respostas) dos checklists, com o filtro de categoria do gráfico. */
+function contagensDe(subs: typeof submissions.value) {
+  const ids = new Set(subs.map((s) => s.id));
+  return (contagens.value ?? []).filter((c) =>
+    ids.has(c.submission_id) && (!viz.categoria || (c.categoria ?? "Sem categoria") === viz.categoria));
+}
+
 const filteredSubs = computed(() => applySlice(submissions.value));
 const filteredResps = computed(() => respsOf(filteredSubs.value));
 const subsNoFuncao = computed(() => applySlice(submissions.value, { funcao: true }));
@@ -572,7 +580,7 @@ async function recarregar() {
     ? { ano: Number(filters.ano) }
     : nums.length === 1
       ? { ano: Number(filters.ano), mes: nums[0]! }
-      : { ano: Number(filters.ano), meses: nums });
+      : { ano: Number(filters.ano), meses: nums }, false, false, "agregado");
 }
 
 onMounted(recarregar);
@@ -606,13 +614,12 @@ const rawRows = computed<ObsRow[]>(() => {
     if (!ncIds.has(s.id)) byMat[s.matricula]!.obs100++;
   }
   const subPorId = new Map(tableSubs.map((s) => [s.id, s]));
-  for (const r of tableResps) {
-    const sub = subPorId.get(r.submission_id);
+  for (const c of contagensDe(tableSubs)) {
+    const sub = subPorId.get(c.submission_id);
     if (!sub || !byMat[sub.matricula]) continue;
     // Item a item nas perguntas de vários itens (Regras de Ouro), como no BI.
-    const c = contagemItens(r);
-    byMat[sub.matricula]!.conf += c.conf;
-    byMat[sub.matricula]!.inc += c.nc;
+    byMat[sub.matricula]!.conf += c.itensConf;
+    byMat[sub.matricula]!.inc += c.itensNc;
   }
   return Object.values(byMat);
 });
@@ -641,9 +648,8 @@ const ncSubIds = computed(() =>
 const totalObs    = computed(() => filteredSubs.value.length);
 const totaisItens = computed(() => {
   let conf = 0, nc = 0;
-  for (const r of filteredResps.value) {
-    const c = contagemItens(r);
-    conf += c.conf; nc += c.nc;
+  for (const c of contagensDe(filteredSubs.value)) {
+    conf += c.itensConf; nc += c.itensNc;
   }
   return { conf, nc };
 });

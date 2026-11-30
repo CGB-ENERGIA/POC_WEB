@@ -556,7 +556,7 @@ const {
   loading,
   load,
   submissions,
-  responses,
+  contagens,
   employees,
   gerentesOpts: gerentes,
   coordenadoresOpts: coordenadores,
@@ -576,7 +576,7 @@ async function recarregar() {
   await Promise.all([
     load(mesesNum.value.length === 1
       ? { ano: filters.ano, mes: mesesNum.value[0]!, contarMeta: true }
-      : { ano: filters.ano, meses: mesesNum.value, contarMeta: true }, false, false),
+      : { ano: filters.ano, meses: mesesNum.value, contarMeta: true }, false, false, "agregado"),
     carregarMetasMes(),
   ]);
 }
@@ -967,18 +967,19 @@ async function copiarImagem(blob: Blob) {
 
 const conformidadePorObservador = computed(() => {
   const filteredIds = new Set(filteredSubs.value.map(s => s.id));
-  const filteredResps = responses.value.filter(r => filteredIds.has(r.submission_id));
+  // contagens prontas do banco (respostas e conformes por checklist)
+  const filteredCont = (contagens.value ?? []).filter(c => filteredIds.has(c.submission_id));
   const map: Record<string, { nome: string; total: number; conformes: number }> = {};
   for (const s of filteredSubs.value) {
     if (!map[s.matricula]) map[s.matricula] = { nome: s.observador, total: 0, conformes: 0 };
   }
   const subPorId = new Map(filteredSubs.value.map(s => [s.id, s]));
-  for (const r of filteredResps) {
-    const sub = subPorId.get(r.submission_id);
+  for (const c of filteredCont) {
+    const sub = subPorId.get(c.submission_id);
     if (!sub) continue;
     if (!map[sub.matricula]) map[sub.matricula] = { nome: sub.observador, total: 0, conformes: 0 };
-    map[sub.matricula]!.total++;
-    if (r.resposta === "conforme") map[sub.matricula]!.conformes++;
+    map[sub.matricula]!.total += c.linhas;
+    map[sub.matricula]!.conformes += c.conformes;
   }
   return Object.entries(map)
     .map(([matricula, d]) => ({

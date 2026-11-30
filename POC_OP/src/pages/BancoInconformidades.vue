@@ -307,7 +307,8 @@ async function recarregar() {
         ? { ano: filters.ano, mes: nums[0]!, contarMeta: true }
         : { ano: filters.ano, meses: nums, contarMeta: true },
     false,
-    false
+    false,
+    "nc", // só usa não conformes
   );
 }
 

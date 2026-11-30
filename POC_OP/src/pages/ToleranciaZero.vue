@@ -429,7 +429,7 @@ async function recarregar() {
   await load({
     ano: Number(filters.ano),
     mes: mesNum,
-  });
+  }, false, false, "nc"); // só usa não conformes
 }
 onMounted(recarregar);
 watch(() => [filters.ano, filters.mes], recarregar);

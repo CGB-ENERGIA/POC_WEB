@@ -699,7 +699,7 @@ async function recarregar() {
   const nums = valores(filters.mes).map((m) => MONTH_MAP[m] ?? 0).filter(Boolean).sort((a, b) => a - b);
   const ano = Number(filters.ano);
   if (!nums.length) nums.push(new Date().getMonth() + 1);
-  await load(nums.length === 1 ? { ano, mes: nums[0]! } : { ano, meses: nums });
+  await load(nums.length === 1 ? { ano, mes: nums[0]! } : { ano, meses: nums }, false, false, "nc"); // só usa não conformes
   resolucoes.value = await fetchResolucoes(submissions.value.map((s) => s.id));
 }
 

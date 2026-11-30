@@ -364,7 +364,7 @@ use([CanvasRenderer, BarChart, GridComponent, TooltipComponent, DataZoomComponen
 
 const {
   loading,
-  responses, submissions, employees,
+  responses, contagens, submissions, employees,
   load,
   gerentesOpts,
   coordenadoresOpts,
@@ -467,7 +467,7 @@ async function recarregar() {
 
   await load(nums.length === 1
     ? { ano: anoNum, mes: primeiro, contarMeta: true }
-    : { ano: anoNum, meses: nums, contarMeta: true });
+    : { ano: anoNum, meses: nums, contarMeta: true }, false, false, "agregado");
 
   // "Ant.": o mesmo número de meses imediatamente antes do primeiro mês escolhido (com 1 mês, o mês anterior)
   const anteriorStart = new Date(anoNum, primeiro - 1 - nums.length, 1).toISOString();
@@ -712,7 +712,8 @@ const observadorOpts = computed(() => {
 });
 
 const categoriasOpts = computed(() => {
-  const cats = [...new Set(responses.value.map((r) => r.categoria).filter(Boolean))].sort() as string[];
+  // categorias de todas as respostas (contagens do banco), não só das não conformes
+  const cats = [...new Set((contagens.value ?? []).filter((c) => c.linhas).map((c) => c.categoria).filter(Boolean))].sort() as string[];
   return ["Todos", ...cats];
 });
 
@@ -727,15 +728,6 @@ const observadoresVisiveis = computed(() => {
 const categoriasVisiveis = computed(() => {
   const q = semAcento(buscaCategoria.value.trim());
   return q ? categoriasOpts.value.filter((o) => o === "Todos" || semAcento(o).includes(q)) : categoriasOpts.value;
-});
-
-const filteredResps = computed(() => {
-  const ids = new Set(filteredSubs.value.map(s => s.id));
-  let r = responses.value.filter(resp => ids.has(resp.submission_id));
-  if (ativo(filters.categoria)) {
-    r = r.filter(resp => casa(filters.categoria, resp.categoria));
-  }
-  return r;
 });
 
 const respsNoCat = computed(() => {

@@ -391,7 +391,7 @@ const {
   loading,
   load,
   submissions,
-  responses,
+  contagens,
   employees,
   gerentesOpts: gerentes,
   coordenadoresOpts: coordenadores,
@@ -409,7 +409,7 @@ async function recarregar() {
   const nums = mesesNum.value;
   await load(nums.length === 1
     ? { ano: filters.ano, mes: nums[0]!, contarMeta: true }
-    : { ano: filters.ano, meses: nums, contarMeta: true });
+    : { ano: filters.ano, meses: nums, contarMeta: true }, false, false, "agregado");
 }
 
 onMounted(recarregar);
@@ -649,7 +649,8 @@ const byGerencia = computed(() => {
 const conformidadePorObservador = computed(() => {
   const idx = indexEmployees(employees.value);
   const filteredIds = new Set(filteredSubs.value.map(s => s.id));
-  const filteredResps = responses.value.filter(r => filteredIds.has(r.submission_id));
+  // contagens prontas do banco (respostas e conformes por checklist)
+  const filteredCont = (contagens.value ?? []).filter(c => filteredIds.has(c.submission_id));
   const map: Record<string, { nome: string; total: number; conformes: number; totalObs: number }> = {};
   const keyPorSub = new Map<string, string>();
   for (const s of filteredSubs.value) {
@@ -659,11 +660,11 @@ const conformidadePorObservador = computed(() => {
     if (!map[key]) map[key] = { nome: emp?.nome_completo || emp?.nome || s.observador, total: 0, conformes: 0, totalObs: 0 };
     map[key].totalObs++;
   }
-  for (const r of filteredResps) {
-    const key = keyPorSub.get(r.submission_id);
+  for (const c of filteredCont) {
+    const key = keyPorSub.get(c.submission_id);
     if (key === undefined) continue;
-    map[key]!.total++;
-    if (r.resposta === "conforme") map[key]!.conformes++;
+    map[key]!.total += c.linhas;
+    map[key]!.conformes += c.conformes;
   }
   return Object.entries(map)
     .map(([matricula, d]) => ({

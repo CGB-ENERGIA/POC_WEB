@@ -325,7 +325,7 @@ async function recarregar() {
   if (!nums.length) nums.push(now.getMonth() + 1);
   await load(nums.length === 1
     ? { ano: Number(filters.ano), mes: nums[0]!, contarMeta: true }
-    : { ano: Number(filters.ano), meses: nums, contarMeta: true });
+    : { ano: Number(filters.ano), meses: nums, contarMeta: true }, false, false, "nc"); // só usa não conformes
 }
 onMounted(recarregar);
 watch(() => [filters.ano, filters.mes], recarregar);

@@ -435,10 +435,12 @@ function applySubmissionFilters(
 // Em checklist_responses (>1 mi de linhas) ordene por submission_id,pergunta_id: order by id varre o índice
 // inteiro e estoura o statement_timeout (erro 500).
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-export async function allPages<T>(buildQ: () => any, desempate: string | string[] = "id"): Promise<T[]> {
+// `onda`: páginas pedidas ao mesmo tempo. Use 1 em consultas que quase sempre cabem numa página (ex.: só não conformes),
+// para não disparar requisições vazias.
+export async function allPages<T>(buildQ: () => any, desempate: string | string[] = "id", onda = 4): Promise<T[]> {
   const colunas = Array.isArray(desempate) ? desempate : [desempate];
   const PAGE = 1000;
-  const WAVE = 4; // páginas baixadas ao mesmo tempo
+  const WAVE = onda;
   const all: T[] = [];
   for (let page = 0; ; page += WAVE) {
     // Desempate por coluna única é obrigatório: sem ordem determinística o Postgres pode repetir/pular linhas entre páginas
@@ -539,7 +541,7 @@ export async function fetchResponses(submissionIds: string[], opts: { soNc?: boo
 }
 
 async function buscarResponses(submissionIds: string[], soNc: boolean): Promise<ResponseRow[]> {
-  const lotes = await mapLimit(chunked(submissionIds, 300), 4, async (chunk) => {
+  const lotes = await mapLimit(chunked(submissionIds, 300), soNc ? 6 : 4, async (chunk) => {
     const [conformes, demais] = await Promise.all([
       soNc
         ? Promise.resolve([] as ResponseRow[])
@@ -550,7 +552,7 @@ async function buscarResponses(submissionIds: string[], soNc: boolean): Promise<
       allPages<ResponseRow>(() => {
         const q = supabase.from("checklist_responses").select(COLS_RESP).in("submission_id", chunk);
         return soNc ? q.eq("resposta", "nao_conforme") : q.or("resposta.is.null,resposta.neq.conforme");
-      }, ORD_RESP),
+      }, ORD_RESP, 1),
     ]);
     if (!conformes.length) return demais;
     for (const r of conformes) {
@@ -663,11 +665,12 @@ function baseNcDoAno(ano: number, contarMeta: boolean, base?: string) {
     const ncPorSub = new Map<string, number>();
     const ncPorSubCat = new Map<string, Map<string, number>>();
     if (subs.length) {
-      const lotes = await mapLimit(chunked(subs.map((x) => x.id), 300), 3, (chunk) =>
+      const lotes = await mapLimit(chunked(subs.map((x) => x.id), 300), 6, (chunk) =>
         allPages<{ submission_id: string; categoria: string | null }>(
           () => supabase.from("checklist_responses").select("submission_id,categoria")
             .eq("resposta", "nao_conforme").in("submission_id", chunk),
           ORD_RESP,
+          1,
         ),
       );
       for (const r of lotes.flat()) {
@@ -782,11 +785,12 @@ export async function fetchIcitPorPrefixo(startIso: string, endIso: string, base
 
   const ids = subs.map((s) => s.id);
   const ncSubIds = new Set<string>();
-  const lotes = await mapLimit(chunked(ids, 300), 3, (chunk) =>
+  const lotes = await mapLimit(chunked(ids, 300), 6, (chunk) =>
     allPages<{ submission_id: string }>(
       () => supabase.from("checklist_responses").select("submission_id")
         .eq("resposta", "nao_conforme").in("submission_id", chunk),
       ORD_RESP,
+      1,
     ),
   );
   for (const r of lotes.flat()) ncSubIds.add(r.submission_id);
@@ -814,7 +818,7 @@ export async function fetchNcLight(submissionIds: string[]): Promise<NcLightRow[
 }
 
 async function buscarNcLight(submissionIds: string[]): Promise<NcLightRow[]> {
-  const lotes = await mapLimit(chunked(submissionIds, 300), 3, (chunk) =>
+  const lotes = await mapLimit(chunked(submissionIds, 300), 6, (chunk) =>
     allPages<NcLightRow>(
       () => supabase
         .from("checklist_responses")
@@ -822,6 +826,7 @@ async function buscarNcLight(submissionIds: string[]): Promise<NcLightRow[]> {
         .eq("resposta", "nao_conforme")
         .in("submission_id", chunk),
       ORD_RESP,
+      1,
     ),
   );
   return lotes.flat();
