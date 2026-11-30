@@ -241,7 +241,7 @@ async function recarregar() {
   const nums = [...mesesSel.value].sort((a, b) => a - b)
   await load(nums.length === 1
     ? { ano: filters.value.ano, mes: nums[0]!, contarMeta: true }
-    : { ano: filters.value.ano, meses: nums, contarMeta: true }, true)
+    : { ano: filters.value.ano, meses: nums, contarMeta: true }, true, false, "agregado")
 }
 
 onMounted(recarregar)

@@ -271,7 +271,7 @@ import { chartInk, withAlpha } from "@/lib/chart-ink";
 import { useChecklistData, fmtN, fmtPct } from "@/composables/useChecklistData";
 import {
   fetchNaoConformesPorMes, semanaDaSub, foldName, fetchHierarquiaEquipes, hierarquiaDaEquipe,
-  contagemItens,
+  fetchContagensRespostas, type ContagemResp,
   type NcPorMesOpts, type EquipeHier,
 } from "@/lib/dashboard";
 import { lerTipoPoc, salvarTipoPoc } from "@/lib/tipo-poc";
@@ -336,6 +336,7 @@ const {
   load,
   submissions,
   responses,
+  contagens,
   employees,
   gerentesOpts: gerentes,
   coordenadoresOpts: coordenadores,
@@ -344,7 +345,7 @@ const {
 // Categorias vêm das respostas (cada pergunta pertence a uma categoria)
 const categorias = computed<string[]>(() => {
   const set = new Set<string>();
-  for (const r of responses.value) if (r.categoria) set.add(r.categoria);
+  for (const c of contagens.value ?? []) if (c.categoria && c.linhas) set.add(c.categoria);
   return ["Todos", ...[...set].sort((a, b) => a.localeCompare(b, "pt-BR"))];
 });
 
@@ -515,7 +516,7 @@ async function recarregarMes() {
   if (!nums.length) nums.push(now.getMonth() + 1);
   await load(nums.length === 1
     ? { ano: filters.ano, mes: nums[0]!, contarMeta: true }
-    : { ano: filters.ano, meses: nums, contarMeta: true });
+    : { ano: filters.ano, meses: nums, contarMeta: true }, false, false, "agregado");
 }
 
 let seqAno = 0;
@@ -583,18 +584,44 @@ function respsOf(subs: typeof submissions.value, omitPergunta = false) {
   return r;
 }
 
-const filteredResps = computed(() => respsOf(filteredSubs.value));
 const respsNoPergunta = computed(() => respsOf(filteredSubs.value, true));
+
+// Contagens prontas do banco (todas as respostas, não só as não conformes). Com uma pergunta escolhida no ranking,
+// busca as contagens só daquela pergunta.
+const contagensPergunta = shallowRef<ContagemResp[] | null>(null);
+const carregandoPergunta = ref(false);
+let seqPergunta = 0;
+watch(
+  () => [viz.pergunta, submissions.value] as const,
+  async ([pergunta, subs]) => {
+    const seq = ++seqPergunta;
+    if (!pergunta) { contagensPergunta.value = null; carregandoPergunta.value = false; return; }
+    carregandoPergunta.value = true;
+    try {
+      const r = await fetchContagensRespostas(subs.map((x) => x.id), pergunta);
+      if (seq === seqPergunta) contagensPergunta.value = r;
+    } finally {
+      if (seq === seqPergunta) carregandoPergunta.value = false;
+    }
+  },
+  { immediate: true },
+);
 
 // Item a item nas perguntas de vários itens (Regras de Ouro), como no BI.
 const totaisItens = computed(() => {
+  const fonte = viz.pergunta ? contagensPergunta.value : contagens.value;
   let conf = 0, nc = 0;
-  for (const r of filteredResps.value) {
-    const c = contagemItens(r);
-    conf += c.conf; nc += c.nc;
+  if (!fonte) return { conf, nc };
+  const ids = new Set(filteredSubs.value.map((x) => x.id));
+  const porCategoria = ativo(filters.categoria);
+  for (const c of fonte) {
+    if (!ids.has(c.submission_id)) continue;
+    if (porCategoria && !casa(filters.categoria, c.categoria, igualCI)) continue;
+    conf += c.itensConf; nc += c.itensNc;
   }
   return { conf, nc };
 });
+const carregandoTotais = computed(() => loading.value || carregandoPergunta.value);
 const totalConformes    = computed(() => totaisItens.value.conf);
 const totalNaoConformes = computed(() => totaisItens.value.nc);
 const conformidadeIndex = computed(() => {
@@ -605,9 +632,9 @@ const basesCovertas = computed(() => new Set(filteredSubs.value.map(baseDaSub)).
 
 // ─── KPIs ─────────────────────────────────────────────────────────────────────
 const kpis = computed(() => [
-  { label: "Conformidade",    value: loading.value ? "…" : fmtN(totalConformes.value),    icon: "mdi-check-circle",     color: "positive", hex: "#16a34a" },
-  { label: "Inconformidade",  value: loading.value ? "…" : fmtN(totalNaoConformes.value), icon: "mdi-alert-circle",     color: "negative", hex: "#dc2626" },
-  { label: "Índice Geral",    value: loading.value ? "…" : fmtPct(conformidadeIndex.value, 2), icon: "mdi-gauge-full", color: "teal",     hex: "#0d9488" },
+  { label: "Conformidade",    value: carregandoTotais.value ? "…" : fmtN(totalConformes.value),    icon: "mdi-check-circle",     color: "positive", hex: "#16a34a" },
+  { label: "Inconformidade",  value: carregandoTotais.value ? "…" : fmtN(totalNaoConformes.value), icon: "mdi-alert-circle",     color: "negative", hex: "#dc2626" },
+  { label: "Índice Geral",    value: carregandoTotais.value ? "…" : fmtPct(conformidadeIndex.value, 2), icon: "mdi-gauge-full", color: "teal",     hex: "#0d9488" },
   { label: "Bases Auditadas", value: loading.value ? "…" : String(basesCovertas.value),   icon: "mdi-map-marker-check", color: "primary",  hex: "#0284c7" },
 ]);
 

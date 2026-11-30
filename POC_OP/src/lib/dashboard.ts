@@ -570,6 +570,41 @@ async function buscarResponses(submissionIds: string[], soNc: boolean): Promise<
   return lotes.flat();
 }
 
+/** Contagem das respostas de um checklist numa categoria (calculada no banco pela função resp_contagens). */
+export interface ContagemResp {
+  submission_id: string;
+  categoria: string | null;
+  /** Respostas (linhas) e quantas são "conforme". */
+  linhas: number;
+  conformes: number;
+  /** Mesma regra de contagemItens(): Regras de Ouro item a item. */
+  itensConf: number;
+  itensNc: number;
+}
+
+/**
+ * Contagens das respostas por checklist e categoria, sem baixar as respostas (~53 por checklist).
+ * Com `pergunta`, conta só as respostas daquela pergunta (texto exato).
+ */
+export async function fetchContagensRespostas(submissionIds: string[], pergunta?: string | null): Promise<ContagemResp[]> {
+  if (!submissionIds.length) return [];
+  const chave = `cont|${pergunta ?? ""}|${assinaturaIds(submissionIds)}`;
+  return (await lembrar(chave, async () => {
+    const lotes = await mapLimit(chunked(submissionIds, 1000), 3, async (chunk) => {
+      const { data, error } = await supabase.rpc("resp_contagens" as never, { p_ids: chunk, p_pergunta: pergunta ?? null } as never);
+      if (error) throw error;
+      return (data ?? []) as unknown as { submission_id: string; cats: [string | null, number, number, number, number][] }[];
+    });
+    const out: ContagemResp[] = [];
+    for (const row of lotes.flat()) {
+      for (const [categoria, linhas, conformes, itensConf, itensNc] of row.cats) {
+        out.push({ submission_id: row.submission_id, categoria, linhas, conformes, itensConf, itensNc });
+      }
+    }
+    return out;
+  })).slice();
+}
+
 /** Conformes/não conformes por categoria de cada checklist, calculado no banco: [conformes, não conformes]. */
 export type CatAgg = Record<string, Record<string, [number, number]>>;
 
