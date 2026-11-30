@@ -115,20 +115,18 @@
       <div class="row q-col-gutter-sm q-mb-none">
         <div class="col-12 col-md-3">
           <q-card flat bordered class="kpi-card kpi-stat-card">
-            <div class="kpi-stat-accent" style="background:#8B1C2B" />
             <q-card-section class="q-pa-md kpi-stat-section">
               <KpiFlame />
               <div class="kpi-stat-value" style="color:#8B1C2B">
                 {{ totalInc.toLocaleString('pt-BR') }}
               </div>
               <div class="kpi-stat-label">Inconformidades</div>
-              <div class="kpi-stat-sub">acumulado no Período</div>
+              <div class="kpi-stat-sub">acumulado no período</div>
             </q-card-section>
           </q-card>
         </div>
         <div class="col-12 col-md-3">
           <q-card flat bordered class="kpi-card kpi-stat-card">
-            <div class="kpi-stat-accent" style="background:#dc2626" />
             <q-card-section class="q-pa-md kpi-stat-section">
               <div class="kpi-stat-icon-wrap" style="background:rgba(220,38,38,.1)">
                 <q-icon name="mdi-alert" size="24px" style="color:#dc2626" />
@@ -550,11 +548,8 @@ $inactive-text:#475569;
   transition: box-shadow .2s;
   &:hover { box-shadow: 0 4px 16px rgba(0,0,0,.1); }
 }
-.kpi-stat-card { position: relative; overflow: hidden; }
-.kpi-stat-accent {
-  position: absolute; top: 0; left: 0; right: 0;
-  height: 3px; border-radius: 12px 12px 0 0;
-}
+/* Conteúdo centralizado na altura do card (ele estica para acompanhar o card da legenda) */
+.kpi-stat-card { position: relative; overflow: hidden; display: flex; flex-direction: column; justify-content: center; }
 .kpi-stat-section {
   display: flex; flex-direction: column; align-items: center;
   justify-content: center; text-align: center; height: 100%;
