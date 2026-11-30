@@ -99,6 +99,12 @@
             icon="mdi-database-edit-outline"
             link="/cadastro-pwa"
           />
+          <EssentialLink
+            v-if="isAdmin"
+            label="Lixeira de Fotos"
+            icon="mdi-delete-restore"
+            link="/lixeira-fotos"
+          />
         </template>
       </q-list>
 

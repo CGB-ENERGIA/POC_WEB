@@ -11,13 +11,29 @@ import {
 import {
   cloudUploadFoto,
   cloudExcluirFoto,
-  cloudLimparExpirados,
+  cloudLimparLixeira,
   cloudListarFotos,
 } from "@/services/galeria-cloud";
 import { getTrustedTime } from "@/utils/server-time";
 import { dataCorrigidaPelaNuvem } from "@/utils/galeria-datas";
+import { embutirInfoFoto } from "@/utils/foto-info";
+import {
+  agoraConfiavel,
+  carregarEstadoValidade,
+  estaVencida,
+  tiradaDoId,
+  type EstadoValidade,
+} from "@/utils/validade-foto";
 
 export type { FotoEntry };
+
+/** Quando a foto foi tirada (epoch ms): pelo id; fotos antigas sem o padrão usam a data gravada. */
+function tiradaDaFoto(f: Pick<FotoEntry, "id" | "dataHora">): number {
+  return tiradaDoId(f.id) ?? new Date(f.dataHora).getTime();
+}
+
+/** Intervalo da conferência de validade enquanto o app está aberto. */
+const CONFERIR_VALIDADE_MS = 60 * 1000;
 
 export const useGaleriaStore = defineStore("galeria", () => {
   const fotos        = ref<FotoEntry[]>([]);
@@ -26,6 +42,63 @@ export const useGaleriaStore = defineStore("galeria", () => {
   let   iniciado     = false;
   let   matriculaAtual: string | null = null;
   let   retryingUploads = false;
+  let   timerValidade: ReturnType<typeof setInterval> | null = null;
+  let   conferindo = false;
+
+  async function estadosPorMatricula(lista: FotoEntry[]): Promise<Map<string, EstadoValidade>> {
+    const mats = [...new Set(lista.map((f) => f.matricula))];
+    const estados = await Promise.all(mats.map((m) => carregarEstadoValidade(m)));
+    return new Map(mats.map((m, i) => [m, estados[i]!]));
+  }
+
+  /**
+   * Fotos com mais de 24 h (sem devolução de um administrador) somem do aparelho. A cópia da nuvem fica na lixeira;
+   * por isso a foto local só é apagada depois que a cópia existe. Sem internet, ela fica escondida até subir.
+   */
+  async function conferirValidade(): Promise<void> {
+    if (conferindo || !fotos.value.length) return;
+    conferindo = true;
+    try {
+      const agora = await agoraConfiavel();
+      const estados = await estadosPorMatricula(fotos.value);
+      const vencidas = fotos.value.filter((f) => {
+        const estado = estados.get(f.matricula);
+        return !!estado && estaVencida(tiradaDaFoto(f), f.id, estado, agora);
+      });
+      if (!vencidas.length) return;
+      const ids = new Set(vencidas.map((f) => f.id));
+      fotos.value = fotos.value.filter((f) => !ids.has(f.id));
+      for (const f of vencidas) {
+        if (!f.blob) continue; // só existia na nuvem: basta esconder
+        try {
+          if (!f.cloudUrl) {
+            const url = await cloudUploadFoto(f.id, f.matricula, f.blob);
+            await dbSalvarFoto({ ...f, cloudUrl: url });
+          }
+          await dbExcluirFoto(f.id);
+        } catch {
+          // offline: continua guardada no aparelho (escondida) e sobe na próxima conferência
+        }
+      }
+    } finally {
+      conferindo = false;
+    }
+  }
+
+  function iniciarConferencia() {
+    if (timerValidade) return;
+    timerValidade = setInterval(() => { void conferirValidade(); }, CONFERIR_VALIDADE_MS);
+  }
+
+  /** Esconde da lista o que já venceu (e o que ainda espera subir para a nuvem antes de sair do aparelho). */
+  async function semVencidas(lista: FotoEntry[]): Promise<FotoEntry[]> {
+    const agora = await agoraConfiavel();
+    const estados = await estadosPorMatricula(lista);
+    return lista.filter((f) => {
+      const estado = estados.get(f.matricula);
+      return !estado || !estaVencida(tiradaDaFoto(f), f.id, estado, agora);
+    });
+  }
 
   // ── Carregamento principal ──────────────────────────────
   async function carregar(matricula?: string) {
@@ -44,6 +117,8 @@ export const useGaleriaStore = defineStore("galeria", () => {
         ? await dbListarFotosPorMatricula(matricula)
         : await dbListarFotos();
       fotos.value = todas.sort((a, b) => b.dataHora.localeCompare(a.dataHora));
+      await conferirValidade();
+      iniciarConferencia();
     } finally {
       carregando.value = false;
     }
@@ -54,12 +129,15 @@ export const useGaleriaStore = defineStore("galeria", () => {
     // Horário do servidor: o relógio do celular pode estar errado (e a galeria agrupa por data).
     let agora = new Date();
     try { agora = (await getTrustedTime()).date; } catch { /* sem horário confiável: usa o do aparelho */ }
+    const id = `${agora.getTime()}-${Math.random().toString(36).slice(2, 7)}`;
+    // A foto leva dentro dela quando foi tirada e o id da galeria: a validade vale também para as cópias nos registros.
+    const comInfo = await embutirInfoFoto(blob, { t: agora.getTime(), g: id }).catch(() => blob);
     const entry: FotoEntry = {
-      id:        `${agora.getTime()}-${Math.random().toString(36).slice(2, 7)}`,
+      id,
       matricula,
       dataHora:  agora.toISOString(),
-      blob,
-      tamanho:   blob.size,
+      blob:      comInfo,
+      tamanho:   comInfo.size,
       cloudUrl:  null,
     };
 
@@ -67,7 +145,7 @@ export const useGaleriaStore = defineStore("galeria", () => {
     fotos.value.unshift(entry);
 
     // Upload para Supabase Storage em background (não bloqueia o UI)
-    cloudUploadFoto(entry.id, matricula, blob)
+    cloudUploadFoto(entry.id, matricula, comInfo)
       .then((url) => {
         entry.cloudUrl = url;
         // Atualizar entry no IndexedDB com a URL
@@ -95,7 +173,10 @@ export const useGaleriaStore = defineStore("galeria", () => {
     if (sincronizando.value) return;
     sincronizando.value = true;
     try {
-      await cloudLimparExpirados(matricula);
+      // Atualiza as devoluções feitas pelos administradores antes de decidir o que mostrar
+      const estado = await carregarEstadoValidade(matricula, true);
+      const agora = await agoraConfiavel();
+      await cloudLimparLixeira(matricula, estado, agora);
 
       // Busca todas as fotos da matrícula no Supabase Storage
       const cloudFotos = await cloudListarFotos(matricula);
@@ -112,23 +193,26 @@ export const useGaleriaStore = defineStore("galeria", () => {
         dbSalvarFoto(atualizada).catch(() => {/* silencioso */});
       }
 
-      // Mescla: adiciona em memória as fotos cloud que não existem localmente
+      // Mescla: adiciona em memória as fotos cloud que não existem localmente (outros aparelhos, ou devolvidas
+      // pela lixeira). Só entram as que ainda valem.
       const localIds = new Set(fotos.value.map(f => f.id));
+      const novas: FotoEntry[] = [];
       for (const cf of cloudFotos) {
         if (!localIds.has(cf.id)) {
-          const entry: FotoEntry = {
+          novas.push({
             id:        cf.id,
             matricula: cf.matricula,
             dataHora:  cf.dataHora,
             tamanho:   cf.tamanho,
             cloudUrl:  cf.url,
-          };
-          fotos.value.push(entry);
+          });
         }
       }
+      fotos.value.push(...(await semVencidas(novas)));
 
       // Re-ordena por data decrescente
       fotos.value.sort((a, b) => b.dataHora.localeCompare(a.dataHora));
+      await conferirValidade();
     } catch (err) {
       // Offline — ok, usa cache local
       console.warn("[galeria] sincronizarNuvem falhou:", err);
@@ -151,10 +235,18 @@ export const useGaleriaStore = defineStore("galeria", () => {
     try {
       const todas = await dbListarFotos();
       const pendentes = todas.filter(f => !f.cloudUrl && !!f.blob);
+      const agora = await agoraConfiavel();
+      const estados = await estadosPorMatricula(pendentes);
       for (const f of pendentes) {
         try {
           const url = await cloudUploadFoto(f.id, f.matricula, f.blob!);
           const atualizada = { ...f, cloudUrl: url };
+          const estado = estados.get(f.matricula);
+          if (estado && estaVencida(tiradaDaFoto(f), f.id, estado, agora)) {
+            // Já venceu: a cópia foi para a lixeira; sai do aparelho
+            await dbExcluirFoto(f.id);
+            continue;
+          }
           await dbSalvarFoto(atualizada);
           const idx = fotos.value.findIndex(x => x.id === f.id);
           if (idx !== -1) fotos.value[idx] = atualizada;
@@ -184,7 +276,7 @@ export const useGaleriaStore = defineStore("galeria", () => {
   return {
     fotos, carregando, sincronizando,
     carregar, adicionarFoto, excluirFoto, sincronizarNuvem, forcarRecarregar,
-    sincronizarUploadsPendentes,
+    sincronizarUploadsPendentes, conferirValidade,
     porData, total, tamanhoTotalBytes,
   };
 });

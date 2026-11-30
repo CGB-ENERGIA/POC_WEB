@@ -28,6 +28,8 @@ const routes: RouteRecordRaw[] = [
       { path: "config-metas",           component: () => import("@/pages/ConfigMetas.vue")             },
       { path: "aprovacoes",             component: () => import("@/pages/AprovacoesPage.vue"),    meta: { requiresAdmin: true } },
       { path: "cadastro-pwa",           component: () => import("@/pages/CadastroPwaPage.vue"),  meta: { requiresAdmin: true } },
+      // Só os administradores mestres (lista de e-mails em lib/admins.ts), não o papel "admin"
+      { path: "lixeira-fotos",          component: () => import("@/pages/LixeiraFotosPage.vue"), meta: { requiresMasterAdmin: true } },
       { path: "second", component: () => import("@/pages/SecondPage.vue") }
     ]
   },

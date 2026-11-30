@@ -32,6 +32,12 @@
       </button>
     </div>
 
+    <!-- Validade: cada foto pode ser usada por 24 h depois de tirada -->
+    <div class="gl-validade">
+      <q-icon name="mdi-timer-sand" size="14px" />
+      <span>Cada foto pode ser usada por 24 horas depois de tirada. Depois disso ela sai da galeria.</span>
+    </div>
+
     <!-- ── LOADING ────────────────────────────────────── -->
     <div v-if="galeria.carregando" class="gl-empty">
       <q-spinner size="40px" color="primary" />
@@ -405,6 +411,12 @@ const tamanhoFormatado = computed(() => {
 </script>
 
 <style scoped>
+.gl-validade {
+  display: flex; align-items: center; gap: 6px;
+  margin: 0 16px 8px; font-size: 12px; line-height: 1.35;
+  color: #94a3b8;
+}
+
 /* ── Page ────────────────────────────────────────────── */
 .gl-page { padding: 0; }
 

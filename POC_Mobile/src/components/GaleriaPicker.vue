@@ -63,6 +63,9 @@
 <script setup lang="ts">
 import { ref, watch, onMounted, onBeforeUnmount } from "vue";
 import { useGaleriaStore, type FotoEntry } from "@/stores/galeria";
+import { useQuasar } from "quasar";
+import { embutirInfoFoto, lerInfoDeBytes } from "@/utils/foto-info";
+import { agoraConfiavel, carregarEstadoValidade, estaVencida, tiradaDoId } from "@/utils/validade-foto";
 
 const props = defineProps<{ matricula?: string | undefined }>();
 const emit = defineEmits<{
@@ -71,6 +74,7 @@ const emit = defineEmits<{
 
 const isOpen    = defineModel<boolean>({ required: true });
 const galeria   = useGaleriaStore();
+const $q        = useQuasar();
 const selecionada  = ref<string | null>(null);
 const fotoSelecionada = ref<FotoEntry | null>(null);
 const processando = ref(false);
@@ -110,7 +114,22 @@ async function confirmar() {
       blob = await resp.blob();
     }
     if (!blob) return;
-    emit("selected", blob, fotoSelecionada.value.dataHora);
+    const foto = fotoSelecionada.value;
+    // A foto pode ter passado das 24 h com o seletor aberto
+    const tirada = tiradaDoId(foto.id) ?? new Date(foto.dataHora).getTime();
+    const estado = await carregarEstadoValidade(foto.matricula);
+    if (estaVencida(tirada, foto.id, estado, await agoraConfiavel())) {
+      $q.notify({ type: "warning", position: "top", timeout: 5000, message: "Esta foto passou de 24 horas e não pode mais ser usada. Tire uma foto nova." });
+      selecionada.value = null;
+      fotoSelecionada.value = null;
+      void galeria.conferirValidade();
+      return;
+    }
+    // Fotos de antes da regra não têm a marca de quando foram tiradas: ela vai junto para o registro
+    if (!lerInfoDeBytes(new Uint8Array(await blob.slice(0, 8192).arrayBuffer()))) {
+      blob = await embutirInfoFoto(blob, { t: tirada, g: foto.id }).catch(() => blob!);
+    }
+    emit("selected", blob, foto.dataHora);
     isOpen.value = false;
     selecionada.value    = null;
     fotoSelecionada.value = null;

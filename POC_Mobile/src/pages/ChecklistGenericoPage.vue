@@ -478,6 +478,8 @@ import { compressBase64 } from "@/utils/image";
 import { getTrustedTime, ServerTimeError } from "@/utils/server-time";
 import { menorData } from "@/utils/data-foto";
 import { processarFotoComCarimbo } from "@/utils/native-camera";
+import { fotoDoRegistro } from "@/utils/foto-registro";
+import { useValidadeFotosRegistro } from "@/composables/useValidadeFotosRegistro";
 import { prepararFotoDaGaleria, FotoGaleriaAntigaError } from "@/utils/galeria-import";
 import { extrairItensPergunta } from "@/utils/pergunta-itens";
 import { contarRespondidas, gruposPendentes } from "@/utils/checklist-meta";
@@ -648,6 +650,11 @@ function aplicarColaboradorSelecionado(idx: number, valorSelecionado: string | n
 
 const respostas = reactive<Record<string, Exclude<import("@/data/goman-checklist").RespostaChecklist, null>>>({});
 const detalhesMap = reactive<Record<string, NaoConformeDetalhe>>({});
+// Fotos com mais de 24 h saem do registro (a cópia fica na lixeira do painel)
+const validadeFotos = useValidadeFotosRegistro({
+  evidencias, fotosGerais, detalhesMap, respostas,
+  matricula: () => session.employee?.matricula,
+});
 
 const modalAberto = ref(false);
 const modalPerguntaId = ref<string | null>(null);
@@ -857,12 +864,7 @@ async function onFotoNcCapturada(blob: Blob) {
       observer: session.employee?.nomeCompleto ?? session.employee?.nome ?? "—",
       equipe: equipe.value.trim(),
     });
-    modalFotoPreview.value = await new Promise<string>((res, rej) => {
-      const r = new FileReader();
-      r.onload = () => res(r.result as string);
-      r.onerror = () => rej(r.error);
-      r.readAsDataURL(resultBlob);
-    });
+    modalFotoPreview.value = await fotoDoRegistro(resultBlob, session.employee?.matricula); // também vai para a galeria (validade de 24 h + lixeira)
   } catch (err) {
     const message =
       err instanceof ServerTimeError ? err.message : "Não foi possível processar a foto";
@@ -1048,6 +1050,19 @@ async function _salvarRascunho() {
 
 function avisarSeIncompleto(): boolean {
   if (isTestUser.value) return false;
+  const semFoto = validadeFotos.ncSemFoto();
+  if (semFoto.length) {
+    $q.notify({
+      type: "warning",
+      icon: "mdi-camera-off-outline",
+      message: `${semFoto.length} não conformidade${semFoto.length > 1 ? "s estão" : " está"} sem foto: a foto passou de 24 horas.`,
+      caption: "Abra a pergunta e tire uma foto nova.",
+      position: "top",
+      timeout: 6000,
+    });
+    nextTick(() => window.setTimeout(() => scrollToElement(`pergunta-${semFoto[0]}`), 280));
+    return true;
+  }
   const pendentes = gruposPendentes(props.checklist, respostas);
   if (pendentes.length) {
     for (const g of pendentes) expandedCategories[g.id] = true;
@@ -1084,6 +1099,8 @@ function avisarSeIncompleto(): boolean {
 /** Data mais antiga dentre as fotos da galeria usadas nas evidências. */
 async function onSubmit() {
   if (!session.employee) return;
+  // Fotos que passaram de 24 h saem antes de enviar; aí o aviso mostra o que falta
+  if (await validadeFotos.verificar()) { avisarSeIncompleto(); return; }
   if (avisarSeIncompleto()) return;
 
   saving.value = true;

@@ -1,4 +1,5 @@
 import { getSupabase } from "@/lib/supabase";
+import { saiuDaLixeira, tiradaDoId, type EstadoValidade } from "@/utils/validade-foto";
 
 const BUCKET = "galeria-fotos";
 
@@ -64,25 +65,25 @@ export async function cloudListarFotos(matricula: string): Promise<CloudFotoMeta
     });
 }
 
-/** Remove fotos mais antigas que 3 meses do Storage. */
-export async function cloudLimparExpirados(matricula: string): Promise<void> {
-  const supabase  = getSupabase();
-  const limite    = new Date();
-  limite.setMonth(limite.getMonth() - 3);
-
-  const { data, error } = await supabase.storage
-    .from(BUCKET)
-    .list(matricula, { limit: 500 });
-
+/**
+ * Apaga da nuvem as fotos que já passaram da semana na lixeira (24 h de validade + 7 dias).
+ * Enquanto a regra não está ativa neste aparelho (início desconhecido), não apaga nada.
+ */
+export async function cloudLimparLixeira(matricula: string, estado: EstadoValidade, agora: number): Promise<void> {
+  if (estado.inicio === null) return;
+  const supabase = getSupabase();
+  const { data, error } = await supabase.storage.from(BUCKET).list(matricula, { limit: 1000 });
   if (error || !data) return;
 
-  const expirados = data.filter((f) => {
-    const created = (f as unknown as { created_at: string }).created_at;
-    return created && new Date(created) < limite;
+  const vencidas = data.filter((f) => {
+    if (!f.name.endsWith(".jpg")) return false;
+    const id = f.name.replace(".jpg", "");
+    const created = (f as unknown as { created_at?: string }).created_at;
+    const tirada = tiradaDoId(id) ?? (created ? new Date(created).getTime() : null);
+    return tirada !== null && saiuDaLixeira(tirada, id, estado, agora);
   });
 
-  if (expirados.length) {
-    const paths = expirados.map((f) => `${matricula}/${f.name}`);
-    await supabase.storage.from(BUCKET).remove(paths);
+  if (vencidas.length) {
+    await supabase.storage.from(BUCKET).remove(vencidas.map((f) => `${matricula}/${f.name}`));
   }
 }

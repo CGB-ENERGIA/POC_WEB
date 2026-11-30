@@ -59,6 +59,7 @@ import CameraModal from "@/components/CameraModal.vue";
 import GaleriaPicker from "@/components/GaleriaPicker.vue";
 import { getTrustedTime, ServerTimeError } from "@/utils/server-time";
 import { processarFotoComCarimbo } from "@/utils/native-camera";
+import { fotoDoRegistro } from "@/utils/foto-registro";
 import { prepararFotoDaGaleria, FotoGaleriaAntigaError } from "@/utils/galeria-import";
 
 const MAX_FOTOS = 5;
@@ -100,12 +101,7 @@ async function processarFoto(blob: Blob) {
       observer: props.observador || "—",
       equipe: props.equipe.trim(),
     });
-    const base64 = await new Promise<string>((res, rej) => {
-      const r = new FileReader();
-      r.onload = () => res(r.result as string);
-      r.onerror = () => rej(r.error);
-      r.readAsDataURL(resultBlob);
-    });
+    const base64 = await fotoDoRegistro(resultBlob, props.matricula); // também vai para a galeria (validade de 24 h + lixeira)
     emit("update:modelValue", [...props.modelValue, base64]);
   } catch (err) {
     const message = err instanceof ServerTimeError ? err.message : "Erro ao processar foto";
