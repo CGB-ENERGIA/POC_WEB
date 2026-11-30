@@ -173,7 +173,6 @@
       <div class="row q-col-gutter-sm q-mb-none items-stretch">
         <div class="col-6 col-md-3">
           <q-card flat bordered class="kpi-card kpi-stat-card">
-            <div class="kpi-stat-accent" style="background:#0284c7" />
             <q-card-section class="q-pa-md kpi-stat-section">
               <div class="kpi-stat-icon-wrap" style="background:rgba(2,132,199,.1)">
                 <q-icon name="mdi-eye-check" size="24px" style="color:#0284c7" />
@@ -186,7 +185,6 @@
         </div>
         <div class="col-6 col-md-3">
           <q-card flat bordered class="kpi-card kpi-stat-card">
-            <div class="kpi-stat-accent" style="background:#ea580c" />
             <q-card-section class="q-pa-md kpi-stat-section">
               <div class="kpi-stat-icon-wrap" style="background:rgba(234,88,12,.1)">
                 <q-icon name="mdi-account-group" size="24px" style="color:#ea580c" />
@@ -199,7 +197,6 @@
         </div>
         <div class="col-6 col-md-3">
           <q-card flat bordered class="kpi-card kpi-stat-card">
-            <div class="kpi-stat-accent" style="background:#16a34a" />
             <q-card-section class="q-pa-md kpi-stat-section">
               <div class="kpi-stat-icon-wrap" style="background:rgba(22,163,74,.1)">
                 <q-icon name="mdi-check-decagram" size="24px" style="color:#16a34a" />
@@ -213,7 +210,6 @@
         <!-- Taxa de Contato gauge -->
         <div class="col-6 col-md-3">
           <q-card flat bordered class="kpi-card kpi-stat-card">
-            <div class="kpi-stat-accent" style="background:#16a34a" />
             <q-card-section class="q-pa-md kpi-stat-section">
               <div class="kpi-ring" :style="{ '--p': taxaContato + '%' }" />
               <div class="kpi-stat-value" style="color:#8B1C2B">{{ taxaContato }}%</div>
@@ -1494,10 +1490,6 @@ $inactive-text:#475569;
 
 // Stat cards (cards 1-3)
 .kpi-stat-card { position: relative; overflow: hidden; }
-.kpi-stat-accent {
-  position: absolute; top: 0; left: 0; right: 0;
-  height: 3px; border-radius: 12px 12px 0 0;
-}
 .kpi-stat-section {
   display: flex; flex-direction: column; align-items: center;
   justify-content: center; text-align: center; height: 100%;

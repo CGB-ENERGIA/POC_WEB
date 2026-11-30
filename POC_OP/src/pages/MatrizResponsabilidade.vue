@@ -122,7 +122,6 @@
             tabindex="0" role="button" title="Filtrar os não resolvidos (clique de novo para limpar)"
             @click="toggleStatus('pendente')" @keydown.enter.prevent="toggleStatus('pendente')"
           >
-            <div class="kpi-stat-accent" style="background:#dc2626" />
             <q-card-section class="q-pa-md kpi-stat-section">
               <div class="kpi-stat-icon-wrap" style="background:rgba(220,38,38,.1)">
                 <q-icon name="mdi-clock-alert-outline" size="24px" style="color:#dc2626" />
@@ -139,7 +138,6 @@
             tabindex="0" role="button" title="Filtrar os resolvidos (clique de novo para limpar)"
             @click="toggleStatus('resolvido')" @keydown.enter.prevent="toggleStatus('resolvido')"
           >
-            <div class="kpi-stat-accent" style="background:#16a34a" />
             <q-card-section class="q-pa-md kpi-stat-section">
               <div class="kpi-stat-icon-wrap" style="background:rgba(22,163,74,.1)">
                 <q-icon name="mdi-check-circle-outline" size="24px" style="color:#16a34a" />
@@ -1164,10 +1162,6 @@ $header-bg:    #fce4e8;
 .kpi-card--click:hover { box-shadow: 0 6px 18px rgba(0, 0, 0, .18); }
 .kpi-card--click:active { transform: scale(.99); }
 .kpi-card--on { outline: 2px solid #8B1C2B; outline-offset: -2px; }
-.kpi-stat-accent {
-  position: absolute; top: 0; left: 0; right: 0;
-  height: 3px; border-radius: 12px 12px 0 0;
-}
 .kpi-stat-section {
   display: flex; flex-direction: column; align-items: center;
   justify-content: center; text-align: center; height: 100%;

@@ -533,6 +533,8 @@ body.body--dark {
 }
 
 // Cards altos (ícone em cima, número grande) viram uma linha: ícone | número | rótulo + legenda
+// O card estica para acompanhar o vizinho mais alto: o conteúdo fica centralizado na altura.
+.kpi-sticky .kpi-stat-card { display: flex; flex-direction: column; justify-content: center; }
 .kpi-sticky .kpi-stat-card .kpi-stat-section {
   display: grid !important;
   grid-template-columns: auto auto 1fr;
@@ -555,7 +557,6 @@ body.body--dark {
 .kpi-sticky .kpi-stat-value { grid-area: value; font-size: 24px !important; line-height: 1.1; }
 .kpi-sticky .kpi-stat-label { grid-area: label; margin: 0 !important; align-self: end; }
 .kpi-sticky .kpi-stat-sub { grid-area: sub; margin: 0 !important; align-self: start; }
-.kpi-sticky .kpi-stat-accent { height: 3px; }
 
 // Mini anel de % (substitui o gauge grande)
 .kpi-ring {

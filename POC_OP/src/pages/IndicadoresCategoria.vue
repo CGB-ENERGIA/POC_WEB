@@ -125,7 +125,6 @@
 
         <div class="col-6 col-md-4">
           <q-card flat bordered class="kpi-card kpi-stat-card">
-            <div class="kpi-stat-accent" style="background:#16a34a" />
             <q-card-section class="q-pa-md kpi-stat-section">
               <div class="kpi-stat-icon-wrap" style="background:rgba(22,163,74,.1)">
                 <q-icon name="mdi-check-circle" size="24px" style="color:#16a34a" />
@@ -141,7 +140,6 @@
 
         <div class="col-6 col-md-4">
           <q-card flat bordered class="kpi-card kpi-stat-card">
-            <div class="kpi-stat-accent" style="background:#8B1C2B" />
             <q-card-section class="q-pa-md kpi-stat-section">
               <div class="kpi-stat-icon-wrap" style="background:rgba(139,28,43,.1)">
                 <q-icon name="mdi-close-circle" size="24px" style="color:#8B1C2B" />
@@ -157,7 +155,6 @@
 
         <div class="col-12 col-md-4">
           <q-card flat bordered class="kpi-card kpi-stat-card">
-            <div class="kpi-stat-accent" style="background:#16a34a" />
             <q-card-section class="q-pa-md kpi-stat-section">
               <div class="kpi-ring" :style="{ '--p': pctGlobal + '%' }" />
               <div class="kpi-stat-value" style="color:#8B1C2B">{{ pctGlobalTxt }}%</div>
@@ -707,10 +704,6 @@ $inactive-text:#475569;
   &:hover { box-shadow: 0 4px 16px rgba(0,0,0,.1); }
 }
 .kpi-stat-card { position: relative; overflow: hidden; }
-.kpi-stat-accent {
-  position: absolute; top: 0; left: 0; right: 0;
-  height: 3px; border-radius: 12px 12px 0 0;
-}
 .kpi-stat-section {
   display: flex; flex-direction: column; align-items: center;
   justify-content: center; text-align: center; height: 100%;
