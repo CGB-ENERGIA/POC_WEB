@@ -299,11 +299,23 @@
             <q-card-section class="q-pa-sm q-pb-none">
               <div class="heat-card-title">Evolução Mensal de Inconformidades</div>
               <div class="heat-card-sub">
-                Inconformidades por categoria{{ viz.cat ? ` · destaque: ${viz.cat}` : "" }} — clique na categoria ou no ponto para filtrar
+                Uma mini-tendência por categoria — clique no nome para destacar ou no ponto para filtrar categoria e mês
               </div>
             </q-card-section>
             <q-card-section class="q-pa-sm q-pt-xs">
-              <v-chart class="linha-mensal" :option="linhaMensal" autoresize @click="onLinhaClick" @legendselectchanged="onLinhaLegenda" />
+              <div class="mini-grid">
+                <div v-for="m in miniCharts" :key="m.label"
+                  :class="['mini-card', viz.cat === m.label && 'mini-card--on', viz.cat && viz.cat !== m.label && 'mini-card--off']"
+                  :style="{ '--mini-cor': m.cor }">
+                  <button type="button" class="mini-head" @click="toggleCat(m.label)">
+                    <span class="mini-dot" />
+                    <span class="mini-nome">{{ m.label }}</span>
+                    <span class="mini-total">{{ m.total }}</span>
+                  </button>
+                  <div class="mini-meta">pico {{ m.pico }} · média {{ m.media }}/mês</div>
+                  <v-chart class="mini-chart" :option="m.option" autoresize @click="(p: { dataIndex?: number }) => onMiniClick(m.label, p)" />
+                </div>
+              </div>
             </q-card-section>
           </q-card>
         </div>
@@ -594,7 +606,7 @@ const baseColTotals = computed(() =>
 const baseTotalInc = computed(() => baseColTotals.value.reduce((s, v) => s + v, 0));
 function rowSum(values: number[]) { return values.reduce((s, v) => s + v, 0); }
 
-// ─── Evolução mensal (gráfico de linha, uma linha por categoria) ─────────────
+// ─── Evolução mensal (small multiples: um mini-gráfico por categoria) ───────
 const CAT_CORES: Record<string, string> = {
   "APR": "#3b82f6",
   "Epi, Epc e Ferramentas": "#f97316",
@@ -607,94 +619,78 @@ const CAT_CORES: Record<string, string> = {
   "Estruturas e Instalações Prediais": "#0ea5e9",
   "Outras categorias": "#94a3b8",
 };
-const linhaMensal = computed(() => {
+// Meses ainda não ocorridos (ano corrente) ficam vazios, sem cair para 0
+const ultimoMes = computed(() =>
+  Number(filters.ano) === now.getFullYear() ? now.getMonth() + 1 : 12,
+);
+const miniCharts = computed(() => {
   const sel = selectedMeses.value;
-  const ativa = viz.cat;
-  const rows = catData.value;
-  const totais: Record<string, number> = {};
-  rows.forEach((r) => { totais[r.label] = rowSum(r.values); });
-  const series = rows.map((r) => {
+  const lim = ultimoMes.value;
+  return catData.value.map((r) => {
     const cor = CAT_CORES[r.label] ?? "#94a3b8";
-    const foco = !ativa || ativa === r.label;
-    return {
-      name: r.label,
-      type: "line",
-      smooth: 0.25,
-      symbol: "circle",
-      z: ativa === r.label ? 5 : 2,
-      data: r.values.map((v, i) => ({
-        value: v,
-        symbolSize: sel.includes(i + 1) && foco ? 10 : 6,
-        itemStyle: { color: cor, borderColor: chartInk.halo, borderWidth: 1.5 },
-      })),
-      lineStyle: { width: ativa === r.label ? 3.5 : 2, color: cor, opacity: foco ? 1 : 0.15 },
-      itemStyle: { color: cor, opacity: foco ? 1 : 0.15 },
-      label: {
-        show: ativa === r.label,
-        position: "top",
-        color: chartInk.title, fontWeight: "bold", fontSize: 11,
-        formatter: (p: { value: number }) => (p.value ? String(p.value) : ""),
-      },
-      emphasis: { focus: "series" },
-      cursor: "pointer",
-    };
-  });
-  return {
-    grid: { left: 40, right: 230, top: 20, bottom: 28 },
-    legend: {
-      type: "scroll",
-      orient: "vertical",
-      right: 8,
-      top: "middle",
-      icon: "roundRect",
-      itemWidth: 14, itemHeight: 8, itemGap: 10,
-      selected: Object.fromEntries(rows.map((r) => [r.label, true])),
-      formatter: (n: string) => `{n|${n}}{t|${totais[n] ?? 0}}`,
-      textStyle: {
-        color: chartInk.muted, fontSize: 12,
-        rich: {
-          n: { width: 165, color: chartInk.muted, fontSize: 12 },
-          t: { width: 30, align: "right", color: chartInk.title, fontWeight: "bold", fontSize: 12 },
+    const vals = r.values.map((v, i) => (i < lim ? v : null));
+    const validos = vals.filter((v): v is number => v !== null);
+    const total = rowSum(validos);
+    const pico = validos.length ? Math.max(...validos) : 0;
+    const media = validos.length ? (total / validos.length).toLocaleString("pt-BR", { maximumFractionDigits: 1 }) : "0";
+    const option = {
+      grid: { left: 6, right: 6, top: 22, bottom: 20 },
+      tooltip: {
+        trigger: "axis",
+        backgroundColor: chartInk.tipBg,
+        borderColor: chartInk.tipBorder,
+        textStyle: { color: chartInk.tipText, fontSize: 12 },
+        formatter: (ps: { axisValue: string; value: number | null }[]) => {
+          const q = ps[0];
+          return q && q.value !== null ? `${q.axisValue}: <b>${q.value}</b>` : "";
         },
       },
-      pageTextStyle: { color: chartInk.muted },
-    },
-    tooltip: {
-      trigger: "axis",
-      order: "valueDesc",
-      backgroundColor: chartInk.tipBg,
-      borderColor: chartInk.tipBorder,
-      textStyle: { color: chartInk.tipText, fontSize: 12 },
-    },
-    xAxis: {
-      type: "category",
-      data: months.map((m) => m.toUpperCase()),
-      boundaryGap: false,
-      axisLine: { lineStyle: { color: chartInk.split } },
-      axisTick: { show: false },
-      axisLabel: {
-        color: chartInk.muted, fontSize: 11,
-        formatter: (v: string, i: number) => (sel.includes(i + 1) ? `{on|${v}}` : v),
-        rich: { on: { color: "#8B1C2B", fontWeight: "bold", fontSize: 11 } },
+      xAxis: {
+        type: "category",
+        data: months.map((m) => m.toUpperCase()),
+        boundaryGap: false,
+        axisLine: { lineStyle: { color: chartInk.split } },
+        axisTick: { show: false },
+        axisLabel: {
+          color: chartInk.faint, fontSize: 9, interval: 0,
+          formatter: (v: string, i: number) => (sel.includes(i + 1) ? `{on|${v}}` : v),
+          rich: { on: { color: "#8B1C2B", fontWeight: "bold", fontSize: 9 } },
+        },
       },
-    },
-    yAxis: {
-      type: "value",
-      minInterval: 1,
-      axisLabel: { color: chartInk.faint, fontSize: 10 },
-      splitLine: { lineStyle: { color: chartInk.split, type: "dashed" } },
-    },
-    series,
-  };
+      yAxis: { type: "value", show: false, min: 0, max: (e: { max: number }) => Math.max(1, Math.ceil(e.max * 1.3)) },
+      series: [{
+        type: "line",
+        smooth: 0.3,
+        symbol: "circle",
+        connectNulls: false,
+        cursor: "pointer",
+        data: vals.map((v, i) => ({
+          value: v,
+          symbolSize: sel.includes(i + 1) ? 9 : v === pico && pico > 0 ? 7 : 5,
+          label: v === pico && pico > 0 ? { color: cor, fontWeight: 800, fontSize: 12 } : undefined,
+        })),
+        lineStyle: { width: 2.5, color: cor },
+        itemStyle: { color: cor, borderColor: chartInk.halo, borderWidth: 1.5 },
+        areaStyle: {
+          color: {
+            type: "linear", x: 0, y: 0, x2: 0, y2: 1,
+            colorStops: [{ offset: 0, color: cor + "55" }, { offset: 1, color: cor + "05" }],
+          },
+        },
+        label: {
+          show: true, position: "top", distance: 4,
+          color: chartInk.title, fontWeight: "bold", fontSize: 10,
+          formatter: (p: { value: number | null }) => (p.value === null ? "" : String(p.value)),
+        },
+      }],
+    };
+    return { label: r.label, cor, total, pico, media, option };
+  });
 });
 
 // Clique no ponto: filtra categoria + mês (igual à célula da tabela)
-function onLinhaClick(p: { seriesName?: string; dataIndex?: number }) {
-  if (p.seriesName && typeof p.dataIndex === "number") onCatCell(p.seriesName, p.dataIndex + 1);
-}
-// Clique na legenda: seleciona a categoria (não esconde a linha)
-function onLinhaLegenda(e: { name: string }) {
-  toggleCat(e.name);
+function onMiniClick(cat: string, p: { dataIndex?: number }) {
+  if (typeof p.dataIndex === "number") onCatCell(cat, p.dataIndex + 1);
 }
 
 const totalInc = computed(() => {
@@ -849,10 +845,30 @@ $inactive-text:#475569;
   font-size: 22px; font-weight: 800; color: $brand;
   text-align: center; padding: 8px 0 4px;
 }
-.linha-mensal {
-  height: 320px;
-  width: 100%;
+.mini-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: 10px;
 }
+.mini-card {
+  border: 1px solid rgba(127,127,127,.22);
+  border-top: 3px solid var(--mini-cor);
+  border-radius: 10px;
+  padding: 6px 8px 2px;
+  transition: opacity .2s, box-shadow .2s;
+}
+.mini-card--on { box-shadow: 0 0 0 2px var(--mini-cor); }
+.mini-card--off { opacity: .45; }
+.mini-head {
+  display: flex; align-items: center; gap: 8px; width: 100%;
+  background: none; border: 0; padding: 0; cursor: pointer; text-align: left;
+  font: inherit; color: inherit;
+}
+.mini-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--mini-cor); flex: none; }
+.mini-nome { flex: 1; min-width: 0; font-size: 13px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mini-total { font-size: 18px; font-weight: 800; color: var(--mini-cor); font-variant-numeric: tabular-nums; }
+.mini-meta { font-size: 10.5px; color: var(--poc-muted); margin: 0 0 0 18px; }
+.mini-chart { height: 150px; width: 100%; }
 
 .heat-card-sub {
   font-size: 11px; color: var(--poc-muted); text-align: center; margin-top: -2px;
