@@ -570,7 +570,7 @@ import { useQuasar } from "quasar";
 import { supabase } from "@/lib/supabase";
 import * as XLSX from "xlsx";
 import { FUNCIONARIOS } from "@/data/funcionarios";
-import { allPages, uniqueHierarchyOpts } from "@/lib/dashboard";
+import { allPages, uniqueHierarchyOpts, invalidarCacheDados } from "@/lib/dashboard";
 import TrocarCoordenacaoDialog from "@/components/TrocarCoordenacaoDialog.vue";
 
 const $q      = useQuasar();
@@ -1024,6 +1024,7 @@ async function fetchColaboradores() {
 }
 
 async function fetchEmployees() {
+  invalidarCacheDados();
   try {
     employees.value = await allPages<Employee>(
       () => supabase

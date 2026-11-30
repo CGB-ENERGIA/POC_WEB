@@ -95,7 +95,7 @@
 import { computed, ref, watch } from "vue";
 import { useQuasar } from "quasar";
 import { supabase } from "@/lib/supabase";
-import { foldName } from "@/lib/dashboard";
+import { foldName, invalidarCacheDados } from "@/lib/dashboard";
 import TrocarCoordenacaoLado, { type EquipeLinha, type ObservadorLinha } from "@/components/TrocarCoordenacaoLado.vue";
 
 const props = defineProps<{
@@ -288,6 +288,7 @@ async function confirmar() {
         if (error) throw new Error(error.message);
       }
     }
+    invalidarCacheDados();
     $q.notify({
       type: "positive", position: "top",
       message: `Coordenação trocada: ${lista.length} equipe${lista.length !== 1 ? "s" : ""} e ${listaObs.length} observador${listaObs.length !== 1 ? "es" : ""}.`,

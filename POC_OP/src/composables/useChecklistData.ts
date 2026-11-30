@@ -61,19 +61,20 @@ export function useChecklistData() {
       submissions.value = subs;
       employees.value = emps as EmployeeRow[];
 
-      const resp = respostas === "nenhuma"
-        ? []
-        : await fetchResponses(subs.map((s) => s.id), { soNc: respostas === "nc" });
+      // Respostas e checklists do ano inteiro (quando pedidos) vêm em paralelo
+      const precisaAno = loadYear && !!(filters.mes || filters.meses?.length);
+      const [resp, yearSubs] = await Promise.all([
+        respostas === "nenhuma"
+          ? Promise.resolve([] as ResponseRow[])
+          : fetchResponses(subs.map((s) => s.id), { soNc: respostas === "nc" }),
+        precisaAno
+          ? fetchSubmissions({ ano: filters.ano, ...(filters.contarMeta ? { contarMeta: true } : {}) })
+          : Promise.resolve(null),
+      ]);
       if (seq !== loadSeq) return;
       responses.value = resp;
-
-      if (loadYear && (filters.mes || filters.meses?.length)) {
-        const yearSubs = await fetchSubmissions({ ano: filters.ano, ...(filters.contarMeta ? { contarMeta: true } : {}) });
-        if (seq !== loadSeq) return;
-        submissionsAno.value = yearSubs;
-      } else if (loadYear) {
-        submissionsAno.value = subs;
-      }
+      if (yearSubs) submissionsAno.value = yearSubs;
+      else if (loadYear) submissionsAno.value = subs;
     } catch (e) {
       if (seq === loadSeq) error.value = (e as Error).message;
     } finally {

@@ -359,6 +359,51 @@ export function dedupeEmployees(list: EmployeeRow[]): EmployeeRow[] {
   });
 }
 
+// ─── Cache de leitura ────────────────────────────────────────────────────────
+// As páginas usam os mesmos dados (checklists e respostas do mês). Guardar o resultado por alguns minutos faz com que
+// trocar de página ou voltar a um filtro já visto não baixe tudo de novo. Qualquer gravação em checklist limpa o cache.
+const CACHE_TTL_MS = 3 * 60 * 1000;
+const CACHE_MAX = 8;
+const cacheLeitura = new Map<string, { quando: number; dados: Promise<unknown> }>();
+
+function cacheVivo<T>(chave: string): Promise<T> | null {
+  const g = cacheLeitura.get(chave);
+  if (!g || Date.now() - g.quando >= CACHE_TTL_MS) return null;
+  cacheLeitura.delete(chave); // reinsere no fim (mais recente)
+  cacheLeitura.set(chave, g);
+  return g.dados as Promise<T>;
+}
+
+function lembrar<T>(chave: string, fn: () => Promise<T>): Promise<T> {
+  const vivo = cacheVivo<T>(chave);
+  if (vivo) return vivo;
+  const dados = fn();
+  cacheLeitura.set(chave, { quando: Date.now(), dados });
+  dados.catch(() => { if (cacheLeitura.get(chave)?.dados === dados) cacheLeitura.delete(chave); });
+  while (cacheLeitura.size > CACHE_MAX) cacheLeitura.delete(cacheLeitura.keys().next().value as string);
+  return dados;
+}
+
+/** Descarta os dados guardados (chamar depois de gravar checklists, respostas ou funcionários). */
+export function invalidarCacheDados(): void {
+  cacheLeitura.clear();
+  cacheNcAno.clear();
+}
+
+/** Assinatura curta de uma lista de ids (para chave de cache). */
+function assinaturaIds(ids: string[]): string {
+  let a = 0x811c9dc5, b = 0x01000193;
+  for (const id of ids) {
+    for (let i = 0; i < id.length; i++) {
+      const c = id.charCodeAt(i);
+      a = Math.imul(a ^ c, 0x01000193);
+      b = Math.imul(b ^ c, 0x5bd1e995) + i;
+    }
+    a = Math.imul(a ^ 44, 0x01000193);
+  }
+  return `${ids.length}:${(a >>> 0).toString(36)}${(b >>> 0).toString(36)}`;
+}
+
 // ─── Queries ─────────────────────────────────────────────────────────────────
 
 function applySubmissionFilters(
@@ -451,6 +496,14 @@ export async function fetchAllByIds<T>(table: string, select: string, coluna: st
 
 /** Submissions do período. `contarMeta` inclui pendentes (já registrados no PWA). */
 export async function fetchSubmissions(f: Filters, usarSemana = false): Promise<SubmissionRow[]> {
+  const chave = "subs|" + JSON.stringify([
+    f.ano, f.mes ?? null, f.meses ?? null, usarSemana ? f.semana ?? null : null, f.base ?? null, !!f.contarMeta,
+  ]);
+  const lista = await lembrar(chave, () => buscarSubmissions(f, usarSemana));
+  return lista.slice();
+}
+
+function buscarSubmissions(f: Filters, usarSemana: boolean): Promise<SubmissionRow[]> {
   return allPages<SubmissionRow>(() => {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     let q: any = supabase
@@ -468,18 +521,52 @@ export async function fetchSubmissions(f: Filters, usarSemana = false): Promise<
 /** Ordenação que usa o índice único de checklist_responses (ver allPages). */
 const ORD_RESP = ["submission_id", "pergunta_id"];
 
+const COLS_RESP =
+  "submission_id,pergunta_id,categoria,pergunta,gravidade,peso,resposta,observacao,foto_r2_key,resolvido,itens,atribuido_tipo,atribuido_nome,atribuido_matricula";
+/** Em respostas "conforme" observação, foto, resolvido e atribuição são sempre vazios: não vale a pena baixá-los (~95% das linhas). */
+const COLS_CONFORME = "submission_id,pergunta_id,categoria,pergunta,gravidade,peso,resposta,itens";
+
 export async function fetchResponses(submissionIds: string[], opts: { soNc?: boolean } = {}): Promise<ResponseRow[]> {
   if (!submissionIds.length) return [];
-  const lotes = await mapLimit(chunked(submissionIds, 300), 3, (chunk) =>
-    allPages<ResponseRow>(() => {
-      let q = supabase
-        .from("checklist_responses")
-        .select("submission_id,pergunta_id,categoria,pergunta,gravidade,peso,resposta,observacao,foto_r2_key,resolvido,itens,atribuido_tipo,atribuido_nome,atribuido_matricula")
-        .in("submission_id", chunk);
-      if (opts.soNc) q = q.eq("resposta", "nao_conforme");
-      return q;
-    }, ORD_RESP),
-  );
+  const ass = assinaturaIds(submissionIds);
+  if (opts.soNc) {
+    // Já baixou todas as respostas desses checklists? Basta filtrar.
+    const todas = cacheVivo<ResponseRow[]>(`resp|todas|${ass}`);
+    if (todas) return (await todas).filter((r) => r.resposta === "nao_conforme");
+    return (await lembrar(`resp|nc|${ass}`, () => buscarResponses(submissionIds, true))).slice();
+  }
+  return (await lembrar(`resp|todas|${ass}`, () => buscarResponses(submissionIds, false))).slice();
+}
+
+async function buscarResponses(submissionIds: string[], soNc: boolean): Promise<ResponseRow[]> {
+  const lotes = await mapLimit(chunked(submissionIds, 300), 4, async (chunk) => {
+    const [conformes, demais] = await Promise.all([
+      soNc
+        ? Promise.resolve([] as ResponseRow[])
+        : allPages<ResponseRow>(
+          () => supabase.from("checklist_responses").select(COLS_CONFORME).in("submission_id", chunk).eq("resposta", "conforme"),
+          ORD_RESP,
+        ),
+      allPages<ResponseRow>(() => {
+        const q = supabase.from("checklist_responses").select(COLS_RESP).in("submission_id", chunk);
+        return soNc ? q.eq("resposta", "nao_conforme") : q.or("resposta.is.null,resposta.neq.conforme");
+      }, ORD_RESP),
+    ]);
+    if (!conformes.length) return demais;
+    for (const r of conformes) {
+      r.observacao = null;
+      r.foto_r2_key = null;
+      r.resolvido = null;
+      r.atribuido_tipo = null;
+      r.atribuido_nome = null;
+      r.atribuido_matricula = null;
+    }
+    if (!demais.length) return conformes;
+    // Mantém a mesma ordem de antes (checklist, pergunta)
+    return conformes.concat(demais).sort((a, b) =>
+      a.submission_id < b.submission_id ? -1 : a.submission_id > b.submission_id ? 1
+        : a.pergunta_id < b.pergunta_id ? -1 : a.pergunta_id > b.pergunta_id ? 1 : 0);
+  });
   return lotes.flat();
 }
 
@@ -688,6 +775,10 @@ export interface NcLightRow {
 /** Busca apenas NCs (submission_id + categoria) — versão leve para o mapa de calor. */
 export async function fetchNcLight(submissionIds: string[]): Promise<NcLightRow[]> {
   if (!submissionIds.length) return [];
+  return (await lembrar(`nclight|${assinaturaIds(submissionIds)}`, () => buscarNcLight(submissionIds))).slice();
+}
+
+async function buscarNcLight(submissionIds: string[]): Promise<NcLightRow[]> {
   const lotes = await mapLimit(chunked(submissionIds, 300), 3, (chunk) =>
     allPages<NcLightRow>(
       () => supabase
@@ -703,6 +794,10 @@ export async function fetchNcLight(submissionIds: string[]): Promise<NcLightRow[
 
 /** Todos os funcionários ativos. */
 export async function fetchEmployees(): Promise<EmployeeRow[]> {
+  return (await lembrar("employees", buscarEmployees)).slice();
+}
+
+async function buscarEmployees(): Promise<EmployeeRow[]> {
   const lista = await allPages<EmployeeRow>(
     () => supabase
       .from("employees")
@@ -898,6 +993,7 @@ export async function fetchResolucoes(submissionIds: string[]): Promise<Resoluca
 export async function inserirResolucao(
   row: Omit<ResolucaoRow, "id" | "status" | "comentario_analise" | "analisado_por" | "data_analise" | "observacao"> & { observacao?: string | undefined }
 ): Promise<ResolucaoRow> {
+  invalidarCacheDados();
   const { data, error } = await supabase
     .from("nc_resolucoes")
     .insert({ ...row, status: "pendente" })
@@ -919,6 +1015,7 @@ export async function atualizarStatusAnalise(
   analisadoPor: string,
   comentario?: string
 ): Promise<ResolucaoRow> {
+  invalidarCacheDados();
   const { error } = await supabase
     .from("nc_resolucoes")
     .update({
@@ -950,6 +1047,7 @@ export async function reabrirResolucao(
   fotoR2Key: string,
   observacao?: string
 ): Promise<ResolucaoRow> {
+  invalidarCacheDados();
   const { error } = await supabase
     .from("nc_resolucoes")
     .update({
@@ -976,6 +1074,7 @@ export async function reabrirResolucao(
 
 /** Desfaz uma aprovação ou reprovação: volta a resolução para pendente e apaga quem analisou, a data e o comentário. */
 export async function reverterResolucaoParaPendente(id: string): Promise<ResolucaoRow> {
+  invalidarCacheDados();
   const { error } = await supabase
     .from("nc_resolucoes")
     .update({ status: "pendente", analisado_por: null, comentario_analise: null, data_analise: null })
@@ -995,6 +1094,7 @@ export async function editarAnalise(
   id: string,
   updates: { resolvido_por?: string | undefined; comentario_analise?: string | undefined }
 ): Promise<ResolucaoRow> {
+  invalidarCacheDados();
   const { error } = await supabase
     .from("nc_resolucoes")
     .update(updates)
@@ -1011,6 +1111,7 @@ export async function editarAnalise(
 }
 
 export async function deletarResolucao(id: string): Promise<void> {
+  invalidarCacheDados();
   const { error } = await supabase.from("nc_resolucoes").delete().eq("id", id);
   if (error) throw error;
 }
@@ -1065,6 +1166,7 @@ export async function atualizarStatusChecklist(
   analisadoPor: string,
   comentario?: string
 ): Promise<ChecklistParaAnalise> {
+  invalidarCacheDados();
   const { data, error } = await supabase
     .from("checklist_submissions")
     .update({
@@ -1091,6 +1193,7 @@ export async function atualizarStatusChecklist(
 
 /** Desfaz uma aprovação ou reprovação: o checklist volta a pendente e some o registro de quem analisou, a data e o comentário. */
 export async function reverterChecklistParaPendente(id: string): Promise<ChecklistParaAnalise> {
+  invalidarCacheDados();
   const { data, error } = await supabase
     .from("checklist_submissions")
     .update({ status: "pendente", analisado_por: null, data_analise: null, comentario_analise: null })
@@ -1139,6 +1242,7 @@ export async function direcionarMesChecklist(
   ano: number,
   mes: number,
 ): Promise<ChecklistParaAnalise> {
+  invalidarCacheDados();
   const resumo: Record<string, unknown> = { ...(resumoAtual ?? {}) };
   const original = (typeof resumo.dataEnvioOriginal === "string" && resumo.dataEnvioOriginal) || dataAtual;
   const orig = anoMesFortaleza(original);
@@ -1173,6 +1277,7 @@ export async function direcionarSemanaChecklist(
   resumoAtual: Record<string, unknown> | null | undefined,
   semana: 1 | 2 | 3 | 4 | null,
 ): Promise<ChecklistParaAnalise> {
+  invalidarCacheDados();
   const resumo: Record<string, unknown> = { ...(resumoAtual ?? {}) };
   if (semana === null) delete resumo.semanaManual;
   else resumo.semanaManual = semana;
@@ -1203,6 +1308,7 @@ export async function editarChecklist(
   item: ChecklistParaAnalise,
   edit: EdicaoChecklist,
 ): Promise<ChecklistParaAnalise> {
+  invalidarCacheDados();
   for (const r of edit.respostas) {
     // Ao marcar conforme, os sub-itens deixam de ficar como não conformes.
     const patch: Record<string, unknown> = { resposta: r.resposta, observacao: r.observacao };
@@ -1278,6 +1384,7 @@ export async function editarChecklist(
  * não é apagado em cascata pois não tem FK para checklist_submissions.
  */
 export async function deletarChecklist(id: string, clientId: string | null): Promise<void> {
+  invalidarCacheDados();
   const { error } = await supabase.from("checklist_submissions").delete().eq("id", id);
   if (error) throw error;
   if (clientId) {
