@@ -361,7 +361,7 @@ const lineOption = computed(() => {
         )
       },
     },
-    grid: { top: 28, right: 24, bottom: 28, left: 44 },
+    grid: { top: 40, right: 24, bottom: 28, left: 44 },
     xAxis: {
       type: "category",
       data: mesLabels,
@@ -386,6 +386,14 @@ const lineOption = computed(() => {
         symbolSize: 9,
         lineStyle: { color: BRAND, width: 3 },
         itemStyle: { color: BRAND, borderColor: dotBdr, borderWidth: 2.5 },
+        label: {
+          show: true,
+          position: "top" as const,
+          distance: 8,
+          color: lblColor,
+          fontSize: 11,
+          fontWeight: "bold" as const,
+        },
         areaStyle: {
           color: {
             type: "linear" as const,
@@ -442,7 +450,15 @@ const donutOption = computed(() => {
         type: "pie",
         radius: ["42%", "72%"],
         center: ["38%", "50%"],
-        label: { show: false },
+        label: {
+          show: entries.length > 0,
+          position: "outside" as const,
+          formatter: "{c}",
+          color: chartInk.muted,
+          fontSize: 11,
+          fontWeight: "bold" as const,
+        },
+        labelLine: { show: entries.length > 0, length: 8, length2: 6 },
         emphasis: { scale: true, scaleSize: 5 },
         data: entries.length
           ? entries.map(([nome, value], i) => ({

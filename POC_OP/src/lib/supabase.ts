@@ -9,14 +9,24 @@ function validStr(v: unknown): string {
   return typeof v === "string" && v && v !== "undefined" && v !== "null" ? v : "";
 }
 
+// No dev server do Quasar `process` não existe no navegador; o try/catch evita o
+// ReferenceError e mantém a substituição textual de process.env.* no build.
+function envFromProcess(read: () => unknown): string {
+  try {
+    return validStr(read());
+  } catch {
+    return "";
+  }
+}
+
 const url =
   validStr(import.meta.env.VITE_SUPABASE_URL) ||
-  validStr(process.env.VITE_SUPABASE_URL) ||
+  envFromProcess(() => process.env.VITE_SUPABASE_URL) ||
   FALLBACK_URL;
 
 const key =
   validStr(import.meta.env.VITE_SUPABASE_ANON_KEY) ||
-  validStr(process.env.VITE_SUPABASE_ANON_KEY) ||
+  envFromProcess(() => process.env.VITE_SUPABASE_ANON_KEY) ||
   FALLBACK_KEY;
 
 export const supabase = createClient(url, key, {
