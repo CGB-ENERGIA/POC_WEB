@@ -1542,12 +1542,26 @@ const donutWeekly = computed(() => {
       center: ["50%", "44%"],
       avoidLabelOverlap: false,
       cursor: "pointer",
-      label: { show: false },
+      // Rótulo de dados dentro de cada fatia: quantidade + % do mês (fatias vazias sem rótulo).
+      label: {
+        show: true,
+        position: "inside" as const,
+        formatter: (p: { value: unknown; percent: number }) => {
+          const v = numVal(p.value);
+          if (!v) return "";
+          return `{v|${v}}\n{p|${(p.percent ?? 0).toFixed(0)}%}`;
+        },
+        rich: {
+          v: { fontSize: 13, fontWeight: "bold" as const, color: "#fff", lineHeight: 16 },
+          p: { fontSize: 10, color: "rgba(255,255,255,.9)", lineHeight: 13 },
+        },
+      },
+      labelLine: { show: false },
       itemStyle: { borderRadius: 8, borderColor: "#fff", borderWidth: 3 },
       emphasis: {
         scale: true,
         scaleSize: 6,
-        label: { show: false },
+        label: { show: true },
         itemStyle: { shadowBlur: 20, shadowColor: "rgba(0,0,0,.2)" }
       },
       data: donutData

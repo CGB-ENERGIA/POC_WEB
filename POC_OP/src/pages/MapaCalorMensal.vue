@@ -293,6 +293,21 @@
           </q-card>
         </div>
 
+        <!-- Evolução mensal (linha) -->
+        <div class="col-12">
+          <q-card flat bordered class="heat-card">
+            <q-card-section class="q-pa-sm q-pb-none">
+              <div class="heat-card-title">Evolução Mensal de Inconformidades</div>
+              <div class="heat-card-sub">
+                Total por mês{{ viz.cat ? ` · destaque: ${viz.cat}` : "" }} — clique no ponto para filtrar o mês
+              </div>
+            </q-card-section>
+            <q-card-section class="q-pa-sm q-pt-xs">
+              <v-chart class="linha-mensal" :option="linhaMensal" autoresize @click="onLinhaClick" />
+            </q-card-section>
+          </q-card>
+        </div>
+
       </div>
     </div>
   </q-page>
@@ -310,6 +325,14 @@ import {
 import { useHierarquiaEquipe } from "@/composables/useHierarquiaEquipe";
 import { lerTipoPoc, salvarTipoPoc } from "@/lib/tipo-poc";
 import KpiFlame from "@/components/KpiFlame.vue";
+import { use } from "echarts/core";
+import { CanvasRenderer } from "echarts/renderers";
+import { LineChart } from "echarts/charts";
+import { GridComponent, TooltipComponent, LegendComponent } from "echarts/components";
+import VChart from "vue-echarts";
+import { chartInk } from "@/lib/chart-ink";
+
+use([CanvasRenderer, LineChart, GridComponent, TooltipComponent, LegendComponent]);
 
 const loading = ref(false);
 const submissions = ref<SubmissionRow[]>([]);
@@ -571,6 +594,71 @@ const baseColTotals = computed(() =>
 const baseTotalInc = computed(() => baseColTotals.value.reduce((s, v) => s + v, 0));
 function rowSum(values: number[]) { return values.reduce((s, v) => s + v, 0); }
 
+// ─── Evolução mensal (gráfico de linha) ──────────────────────────────────────
+const linhaMensal = computed(() => {
+  const sel = selectedMeses.value;
+  const catRow = viz.cat ? catData.value.find((r) => r.label === viz.cat) : null;
+  const ponto = (v: number, i: number, cor: string) => ({
+    value: v,
+    symbolSize: sel.includes(i + 1) ? 11 : 7,
+    itemStyle: { color: cor, borderColor: chartInk.halo, borderWidth: 2, opacity: !sel.length || sel.includes(i + 1) ? 1 : 0.45 },
+  });
+  const series: Record<string, unknown>[] = [{
+    name: "Total de inconformidades",
+    type: "line",
+    smooth: 0.25,
+    data: colTotals.value.map((v, i) => ponto(v, i, "#8B1C2B")),
+    lineStyle: { width: 3, color: "#8B1C2B" },
+    areaStyle: { color: "rgba(139,28,43,.10)" },
+    label: { show: true, position: "top", color: chartInk.title, fontWeight: "bold", fontSize: 11, formatter: (p: { value: number }) => (p.value ? String(p.value) : "") },
+    cursor: "pointer",
+  }];
+  if (catRow) {
+    series.push({
+      name: viz.cat,
+      type: "line",
+      smooth: 0.25,
+      data: catRow.values.map((v, i) => ponto(v, i, "#d97706")),
+      lineStyle: { width: 2, type: "dashed", color: "#d97706" },
+      label: { show: true, position: "bottom", color: "#b45309", fontSize: 10, formatter: (p: { value: number }) => (p.value ? String(p.value) : "") },
+      cursor: "pointer",
+    });
+  }
+  return {
+    grid: { left: 40, right: 20, top: catRow ? 40 : 28, bottom: 28 },
+    legend: catRow ? { top: 0, right: 10, textStyle: { color: chartInk.muted, fontSize: 11 }, itemWidth: 14, itemHeight: 8 } : undefined,
+    tooltip: {
+      trigger: "axis",
+      backgroundColor: chartInk.tipBg,
+      borderColor: chartInk.tipBorder,
+      textStyle: { color: chartInk.tipText, fontSize: 12 },
+    },
+    xAxis: {
+      type: "category",
+      data: months.map((m) => m.toUpperCase()),
+      boundaryGap: false,
+      axisLine: { lineStyle: { color: chartInk.split } },
+      axisTick: { show: false },
+      axisLabel: {
+        color: chartInk.muted, fontSize: 11,
+        formatter: (v: string, i: number) => (sel.includes(i + 1) ? `{on|${v}}` : v),
+        rich: { on: { color: "#8B1C2B", fontWeight: "bold", fontSize: 11 } },
+      },
+    },
+    yAxis: {
+      type: "value",
+      minInterval: 1,
+      axisLabel: { color: chartInk.faint, fontSize: 10 },
+      splitLine: { lineStyle: { color: chartInk.split, type: "dashed" } },
+    },
+    series,
+  };
+});
+
+function onLinhaClick(p: { dataIndex?: number }) {
+  if (typeof p.dataIndex === "number") toggleMes(p.dataIndex + 1);
+}
+
 const totalInc = computed(() => {
   const ids = new Set(filteredSubs.value.map((s) => s.id));
   const catCi = viz.cat ? CAT_DEFS.findIndex((c) => c.label === viz.cat) : -1;
@@ -723,6 +811,11 @@ $inactive-text:#475569;
   font-size: 22px; font-weight: 800; color: $brand;
   text-align: center; padding: 8px 0 4px;
 }
+.linha-mensal {
+  height: 280px;
+  width: 100%;
+}
+
 .heat-card-sub {
   font-size: 11px; color: var(--poc-muted); text-align: center; margin-top: -2px;
 }
