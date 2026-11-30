@@ -163,59 +163,11 @@
           <q-card flat bordered class="heat-card">
             <q-card-section class="q-pa-sm q-pb-none">
               <div class="heat-card-title">Categoria</div>
-              <div class="heat-card-sub">Clique na categoria, no mês ou na célula</div>
+              <div class="heat-card-sub">Bolha maior e mais quente = mais inconformidades · clique na bolha, no nome ou no mês</div>
             </q-card-section>
             <q-card-section class="q-pa-sm q-pt-xs">
               <div class="heat-wrap">
-                <table class="heat-table">
-                  <thead>
-                    <tr>
-                      <th class="th-label">CATEGORIA</th>
-                      <th
-                        v-for="(m, mi) in months" :key="m"
-                        class="th-mes"
-                        :class="{ 'th--on': selectedMeses.includes(mi + 1) }"
-                        @click="toggleMes(mi + 1)"
-                      >{{ m }}</th>
-                      <th class="th-total">Total</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    <tr v-for="row in catData" :key="row.label">
-                      <td
-                        class="td-label"
-                        :class="{ 'td-label--on': viz.cat === row.label }"
-                        @click="toggleCat(row.label)"
-                      >{{ row.label }}</td>
-                      <td
-                        v-for="(v, i) in row.values" :key="i"
-                        class="td-cell"
-                        :class="{
-                          'td-cell--dim': isCatDim(row.label, i + 1),
-                          'td-cell--on': viz.cat === row.label && selectedMeses.includes(i + 1),
-                        }"
-                        :style="{ background: heatColor(v), color: cellTextColor(v) }"
-                        @click="onCatCell(row.label, i + 1)"
-                      >
-                        {{ v }}
-                      </td>
-                      <td
-                        class="td-row-total"
-                        :class="{ 'td-cell--dim': viz.cat && viz.cat !== row.label }"
-                        :style="{ background: heatColor(rowSum(row.values)), color: cellTextColor(rowSum(row.values)) }"
-                      >
-                        {{ rowSum(row.values) }}
-                      </td>
-                    </tr>
-                  </tbody>
-                  <tfoot>
-                    <tr class="total-row">
-                      <td class="td-label">Total</td>
-                      <td v-for="(t, i) in colTotals" :key="i" class="td-cell td-total-cell">{{ t }}</td>
-                      <td class="td-row-total td-grand">{{ catGrand }}</td>
-                    </tr>
-                  </tfoot>
-                </table>
+                <v-chart class="cat-matrix" :option="catMatrixOption" autoresize @click="onCatMatrixClick" />
               </div>
             </q-card-section>
           </q-card>
@@ -356,12 +308,12 @@ import { lerTipoPoc, salvarTipoPoc } from "@/lib/tipo-poc";
 import KpiFlame from "@/components/KpiFlame.vue";
 import { use } from "echarts/core";
 import { CanvasRenderer } from "echarts/renderers";
-import { LineChart, BarChart } from "echarts/charts";
+import { LineChart, BarChart, ScatterChart } from "echarts/charts";
 import { GridComponent, TooltipComponent, LegendComponent } from "echarts/components";
 import VChart from "vue-echarts";
 import { chartInk } from "@/lib/chart-ink";
 
-use([CanvasRenderer, LineChart, BarChart, GridComponent, TooltipComponent, LegendComponent]);
+use([CanvasRenderer, LineChart, BarChart, ScatterChart, GridComponent, TooltipComponent, LegendComponent]);
 
 const loading = ref(false);
 const submissions = ref<SubmissionRow[]>([]);
@@ -828,8 +780,8 @@ const barrasOption = computed(() => {
     name: r.label, type: "bar", stack: "t", barMaxWidth: 46, cursor: "pointer",
     data: r.values.map((v, i) => (i < lim ? v : null)),
     color: corCat(r.label),
-    itemStyle: { opacity: !foco || foco === r.label ? 1 : 0.2 },
-    emphasis: { focus: "series" },
+    itemStyle: { opacity: !foco || foco === r.label ? 1 : 0.3 },
+    emphasis: { disabled: true },
     label: {
       show: true, position: "inside", color: "#fff", fontSize: 10, fontWeight: "bold",
       formatter: (p: { value: number | null }) => (p.value && p.value >= limiar ? String(p.value) : ""),
@@ -898,6 +850,148 @@ const rankingOption = computed(() => {
     }],
   };
 });
+
+// Categoria: matriz de bolhas (categoria × mês) com totais nas margens
+const catMatrixOption = computed(() => {
+  const rows = catData.value;
+  const lim = ultimoMes.value;
+  const sel = selectedMeses.value;
+  const foco = viz.cat;
+  const nomes = rows.map((r) => r.label);
+  const max = Math.max(1, ...rows.flatMap((r) => r.values.slice(0, lim)));
+  const totCat = rows.map((r) => rowSum(r.values.slice(0, lim)));
+  const totMes = colTotals.value.map((t, i) => (i < lim ? t : null));
+  const maxCat = Math.max(1, ...totCat);
+  const maxMes = Math.max(1, ...totMes.map((t) => t ?? 0));
+  const geral = Math.max(1, totCat.reduce((a, b) => a + b, 0));
+  const pts: Record<string, unknown>[] = [];
+  rows.forEach((r, ci) => r.values.forEach((v, mi) => {
+    if (mi >= lim) return;
+    const dim = isCatDim(r.label, mi + 1);
+    const on = foco === r.label && sel.includes(mi + 1);
+    pts.push({
+      value: [mi, ci, v],
+      symbolSize: v ? 16 + 14 * Math.sqrt(v / max) : 5,
+      itemStyle: {
+        color: v ? heatColor(v) : chartInk.split,
+        opacity: dim ? 0.22 : 1,
+        borderColor: on ? chartInk.title : "transparent",
+        borderWidth: on ? 2 : 0,
+      },
+      label: {
+        show: v > 0, position: "inside", formatter: String(v),
+        color: cellTextColor(v), fontSize: 10, fontWeight: "bold",
+        opacity: dim ? 0.4 : 1,
+      },
+    });
+  }));
+  const L = 138, R = 92, T = 62, B = 30;
+  const eixoCat = (grid: number, show: boolean) => ({
+    type: "category", gridIndex: grid, data: nomes, inverse: true, triggerEvent: show,
+    axisLine: { show: false }, axisTick: { show: false },
+    splitLine: { show: show, lineStyle: { color: chartInk.split, type: "dashed" } },
+    axisLabel: show
+      ? {
+          color: chartInk.title, fontSize: 11, width: L - 14, overflow: "break", lineHeight: 13,
+          formatter: (v: string) => (foco === v ? `{on|${v}}` : foco ? `{off|${v}}` : v),
+          rich: {
+            on: { color: "#8B1C2B", fontWeight: "bold", fontSize: 11, width: L - 14, overflow: "break", lineHeight: 13 },
+            off: { color: chartInk.faint, fontSize: 11, width: L - 14, overflow: "break", lineHeight: 13 },
+          },
+        }
+      : { show: false },
+  });
+  const eixoMes = (grid: number, show: boolean) => ({
+    ...eixoMeses(), gridIndex: grid, triggerEvent: show,
+    axisLine: { show: false },
+    ...(show ? {} : { axisLabel: { show: false } }),
+  });
+  const pct = (v: number, t: number) => Math.round((v / Math.max(1, t)) * 100);
+  return {
+    tooltip: {
+      trigger: "item", ...tipBase(),
+      formatter: (p: { seriesId: string; value: number[] | number; dataIndex: number }) => {
+        if (p.seriesId === "mat") {
+          const [mi, ci, v] = p.value as number[];
+          const cat = nomes[ci!]!;
+          return `<div style="font-weight:700;margin-bottom:4px">${cat}</div>`
+            + `${months[mi!]!.toUpperCase()}: <b>${v}</b> inconformidade${v === 1 ? "" : "s"}`
+            + `<div style="opacity:.75;margin-top:2px">${pct(v!, totMes[mi!] ?? 0)}% do mês · ${pct(v!, totCat[ci!]!)}% da categoria</div>`;
+        }
+        if (p.seriesId === "mes") {
+          const v = totMes[p.dataIndex] ?? 0;
+          return `<b>${months[p.dataIndex]!.toUpperCase()}</b>: ${v} no mês (${pct(v, geral)}% do período)`;
+        }
+        const v = totCat[p.dataIndex]!;
+        return `<b>${nomes[p.dataIndex]}</b>: ${v} no período (${pct(v, geral)}%)`;
+      },
+    },
+    grid: [
+      { left: L, right: R, top: 8, height: T - 16 },
+      { left: L, right: R, top: T, bottom: B },
+      { right: 6, width: R - 14, top: T, bottom: B },
+    ],
+    xAxis: [
+      eixoMes(0, false),
+      eixoMes(1, true),
+      { type: "value", gridIndex: 2, show: false, max: maxCat * 1.7 },
+    ],
+    yAxis: [
+      { type: "value", gridIndex: 0, show: false, max: maxMes * 1.35 },
+      eixoCat(1, true),
+      eixoCat(2, false),
+    ],
+    series: [
+      {
+        id: "mes", type: "bar", xAxisIndex: 0, yAxisIndex: 0, barWidth: "56%", cursor: "pointer",
+        data: totMes.map((t, i) => ({
+          value: t,
+          itemStyle: {
+            color: "#8B1C2B", borderRadius: [3, 3, 0, 0],
+            opacity: sel.length && !sel.includes(i + 1) ? 0.18 : sel.includes(i + 1) ? 0.95 : 0.55,
+          },
+        })),
+        label: { show: true, position: "top", color: chartInk.muted, fontSize: 10, fontWeight: "bold",
+          formatter: (p: { value: number | null }) => (p.value ? String(p.value) : "") },
+        emphasis: { disabled: true },
+      },
+      {
+        id: "mat", type: "scatter", xAxisIndex: 1, yAxisIndex: 1, cursor: "pointer",
+        data: pts, emphasis: { scale: 1.15 },
+      },
+      {
+        id: "cat", type: "bar", xAxisIndex: 2, yAxisIndex: 2, barWidth: "52%", cursor: "pointer",
+        data: totCat.map((t, i) => ({
+          value: t,
+          itemStyle: {
+            color: corCat(nomes[i]!), borderRadius: [0, 3, 3, 0],
+            opacity: foco && foco !== nomes[i] ? 0.25 : 1,
+          },
+        })),
+        label: { show: true, position: "right", color: chartInk.title, fontSize: 11, fontWeight: "bold",
+          formatter: (p: { value: number }) => String(p.value) },
+        emphasis: { disabled: true },
+      },
+    ],
+  };
+});
+function onCatMatrixClick(p: { componentType?: string; seriesId?: string; value?: unknown; dataIndex?: number }) {
+  if (p.componentType === "yAxis") return toggleCat(String(p.value));
+  if (p.componentType === "xAxis") {
+    const i = months.findIndex((m) => m.toUpperCase() === String(p.value));
+    if (i >= 0) toggleMes(i + 1);
+    return;
+  }
+  if (p.seriesId === "mat" && Array.isArray(p.value)) {
+    const [mi, ci] = p.value as number[];
+    const cat = catData.value[ci!]?.label;
+    if (cat) onCatCell(cat, mi! + 1);
+  } else if (p.seriesId === "mes" && typeof p.dataIndex === "number") toggleMes(p.dataIndex + 1);
+  else if (p.seriesId === "cat" && typeof p.dataIndex === "number") {
+    const cat = catData.value[p.dataIndex]?.label;
+    if (cat) toggleCat(cat);
+  }
+}
 
 function onEvoClick(p: { seriesName?: string; dataIndex?: number }) {
   if (typeof p.dataIndex !== "number" || !p.seriesName) return;
@@ -1088,6 +1182,7 @@ $inactive-text:#475569;
 .evo-ctrl { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; }
 .evo-escala { font-size: 12px; color: var(--poc-muted); }
 .evo-chart { height: 360px; width: 100%; }
+.cat-matrix { height: 420px; width: 100%; min-width: 560px; }
 
 .heat-card-sub {
   font-size: 11px; color: var(--poc-muted); text-align: center; margin-top: -2px;
