@@ -397,7 +397,7 @@ async function recarregarMes() {
   if (!nums.length) nums.push(now.getMonth() + 1);
   await load(nums.length === 1
     ? { ano: filters.ano, mes: nums[0]! }
-    : { ano: filters.ano, meses: nums });
+    : { ano: filters.ano, meses: nums }, false, false, "nc"); // ICIT = checklists sem nenhuma não conformidade
 }
 
 const yearSubs = shallowRef<SubmissionRow[]>([]);
@@ -639,12 +639,6 @@ const subsNoBase = computed(() => applySlice(submissions.value, { base: true }))
 const subsNoGerencia = computed(() => applySlice(submissions.value, { gerencia: true }));
 const subsNoEquipe = computed(() => applySlice(submissions.value, { equipe: true }));
 
-const totalConformes    = computed(() => filteredResps.value.filter(r => r.resposta === "conforme").length);
-const totalNaoConformes = computed(() => filteredResps.value.filter(r => r.resposta === "nao_conforme").length);
-const conformidadeIndex = computed(() => {
-  const t = filteredResps.value.length;
-  return t ? totalConformes.value / t : 0;
-});
 const equipesAuditadas = computed(() => new Set(filteredSubs.value.map(s => s.equipe).filter(Boolean)).size);
 
 const checklistIndex = computed(() => {
