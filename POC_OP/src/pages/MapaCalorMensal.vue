@@ -852,7 +852,6 @@ $inactive-text:#475569;
 }
 .mini-card {
   border: 1px solid rgba(127,127,127,.22);
-  border-top: 3px solid var(--mini-cor);
   border-radius: 10px;
   padding: 6px 8px 2px;
   transition: opacity .2s, box-shadow .2s;
