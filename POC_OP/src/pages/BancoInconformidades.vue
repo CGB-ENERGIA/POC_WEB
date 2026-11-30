@@ -347,6 +347,8 @@ interface NcRow {
   semana: number;
   observador: string;
   equipe: string;
+  /** Base da equipe (a mesma que o filtro Base usa). */
+  base: string;
   gerencia: string;
   gerenciaEmp: string;
   categoria: string;
@@ -392,6 +394,7 @@ const todasNcs = computed<NcRow[]>(() => {
         semana:         semanaDaSub(sub),
         observador:     sub.observador,
         equipe:         sub.equipe,
+        base:           sub.base ?? "",
         gerencia:       sub.auditagem,
         gerenciaEmp:    emp?.gerencia ?? sub.auditagem,
         categoria:      r.categoria,
@@ -480,6 +483,7 @@ function exportarExcel() {
     Semana: r.semana,
     Observador: r.observador,
     Equipe: r.equipe,
+    Base: r.base,
     "Gerência": r.gerencia,
     Categoria: r.categoria,
     Inconformidade: r.inconformidade,
@@ -492,7 +496,7 @@ function exportarExcel() {
   }));
 
   const ws = XLSX.utils.json_to_sheet(dados);
-  ws["!cols"] = [5, 6, 17, 17, 8, 22, 16, 13, 26, 60, 50, 11, 14, 10, 22, 40].map(w => ({ wch: w }));
+  ws["!cols"] = [5, 6, 17, 17, 8, 22, 16, 14, 13, 26, 60, 50, 11, 14, 10, 22, 40].map(w => ({ wch: w }));
   if (ws["!ref"]) ws["!autofilter"] = { ref: ws["!ref"] };
 
   // Link clicável na coluna Foto (última coluna); texto livre nas demais células fica como texto.
@@ -521,6 +525,7 @@ const colunas = [
     sort: (_a: string, _b: string, ra: { dataFotoIso: string }, rb: { dataFotoIso: string }) => ra.dataFotoIso.localeCompare(rb.dataFotoIso) },
   { name: "observador",    label: "Observador",     field: "observador",    align: "center" as const, sortable: true  },
   { name: "equipe",        label: "Equipe",         field: "equipe",        align: "center" as const, sortable: true  },
+  { name: "base",          label: "Base",           field: "base",          align: "center" as const, sortable: true  },
   { name: "gerencia",      label: "Gerência",       field: "gerencia",      align: "center" as const, sortable: true  },
   { name: "categoria",     label: "Categoria",      field: "categoria",     align: "center" as const, sortable: true  },
   { name: "inconformidade",label: "Inconformidade", field: "inconformidade",align: "center" as const, sortable: false },
