@@ -14,6 +14,14 @@
         <span class="banco-header__num">{{ listaFiltrada.length }}</span>
         <span class="banco-header__label">Inconformidade{{ listaFiltrada.length !== 1 ? 's' : '' }}</span>
       </div>
+      <q-btn
+        unelevated dense no-caps
+        icon="mdi-microsoft-excel" label="Exportar Excel"
+        class="banco-header__export"
+        :disable="!listaFiltrada.length"
+        title="Baixa em Excel as inconformidades da lista (respeitando os filtros)"
+        @click="exportarExcel"
+      />
       <q-btn flat round dense icon="mdi-magnify" color="grey-7" class="banco-header__search" />
     </div>
 
@@ -210,6 +218,8 @@
 <script setup lang="ts">
 import { valores, juntar, marcado, alternar, alternarMinimo, rotulo, semTodos, casa, igualCI, ativo, type CliqueEv } from "@/lib/multi-filtro";
 import { ref, reactive, computed, onMounted, watch } from "vue";
+import { useQuasar } from "quasar";
+import * as XLSX from "xlsx";
 import { persistirFiltros } from "@/lib/filtros-persistentes";
 import { useChecklistData, type SubmissionRow, type ResponseRow, type EmployeeRow } from "@/composables/useChecklistData";
 import { semanaDaSub, uniqueHierarchyOpts, dataReferencia, dataDaFoto } from "@/lib/dashboard";
@@ -247,6 +257,7 @@ const mesesAbrev = ["jan","fev","mar","abr","mai","jun","jul","ago","set","out",
 
 // ─── Data/hora ao vivo ────────────────────────────────────────────────────────
 
+const $q = useQuasar();
 const dataHora = ref("");
 function atualizarRelogio() {
   const now = new Date();
@@ -454,6 +465,53 @@ const equipesOpts = computed(() =>
   ["Todos", ...new Set(todasNcs.value.map(r => r.equipe))].sort()
 );
 
+// ─── Exportar para Excel ─────────────────────────────────────────────────────
+
+/** Baixa em Excel o que está na lista (já com os filtros aplicados), na mesma ordem da tela. */
+function exportarExcel() {
+  const linhas = listaFiltrada.value;
+  if (!linhas.length) return;
+
+  const dados = linhas.map((r, i) => ({
+    "#": i + 1,
+    "Mês": r.mes,
+    "Data da foto": r.dataFoto,
+    "Enviado em": r.enviadoEm,
+    Semana: r.semana,
+    Observador: r.observador,
+    Equipe: r.equipe,
+    "Gerência": r.gerencia,
+    Categoria: r.categoria,
+    Inconformidade: r.inconformidade,
+    Itens: (r.itens ?? []).map(it => `${it.nome}: ${it.conforme ? "Conforme" : "Não conforme"}`).join("; "),
+    Gravidade: r.gravidade ?? "",
+    Status: "Não Conforme",
+    Resolvido: r.resolvido === null ? "" : r.resolvido ? "Sim" : "Não",
+    "Atribuído a": r.atribuido ?? "",
+    Foto: r.fotoSrc ?? (r.historico ? "sem foto · base histórica" : ""),
+  }));
+
+  const ws = XLSX.utils.json_to_sheet(dados);
+  ws["!cols"] = [5, 6, 17, 17, 8, 22, 16, 13, 26, 60, 50, 11, 14, 10, 22, 40].map(w => ({ wch: w }));
+  if (ws["!ref"]) ws["!autofilter"] = { ref: ws["!ref"] };
+
+  // Link clicável na coluna Foto (última coluna); texto livre nas demais células fica como texto.
+  const faixa = XLSX.utils.decode_range(ws["!ref"] ?? "A1");
+  const colFoto = faixa.e.c;
+  linhas.forEach((r, i) => {
+    if (!r.fotoSrc) return;
+    const cel = ws[XLSX.utils.encode_cell({ r: i + 1, c: colFoto })];
+    if (cel) cel.l = { Target: r.fotoSrc, Tooltip: "Abrir foto" };
+  });
+
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, "Inconformidades");
+  const dia = new Date(Date.now() - 3 * 3600_000).toISOString().slice(0, 10);
+  const sufixo = filtrosAtivosCount.value ? " (filtrado)" : "";
+  XLSX.writeFile(wb, `Banco de Inconformidades${sufixo} - ${dia}.xlsx`);
+  $q.notify({ type: "positive", position: "top", timeout: 2500, message: `${linhas.length} inconformidades exportadas.` });
+}
+
 // ─── Colunas da tabela ───────────────────────────────────────────────────────
 
 const colunas = [
@@ -527,6 +585,15 @@ $brand: #8B1C2E;
   &__label {
     font-size: .72rem;
     color: var(--poc-muted);
+    white-space: nowrap;
+  }
+
+  &__export {
+    background: $brand;
+    color: #fff;
+    padding: 4px 12px;
+    font-weight: 600;
+    font-size: .8rem;
     white-space: nowrap;
   }
 
