@@ -615,7 +615,7 @@ function tooltipSkin(trigger: "item" | "axis" = "item") {
     extraCssText:
       `background:${bg} !important;color:${fg} !important;border:1px solid ${bd};`
       + "border-radius:12px;box-shadow:0 16px 40px rgba(0,0,0,.55);"
-      + "max-width:min(280px, calc(100vw - 16px));white-space:normal;opacity:1;",
+      + "max-width:min(320px, calc(100vw - 16px));white-space:normal;word-break:break-word;opacity:1;",
   };
 }
 

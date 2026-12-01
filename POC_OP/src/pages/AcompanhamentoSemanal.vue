@@ -1046,7 +1046,7 @@ function tooltipSkin(trigger: "axis" | "item") {
     borderWidth: 1,
     padding: [12, 14] as [number, number],
     textStyle: { color: chartInk.tipText, fontSize: 12, fontWeight: 500 as const },
-    extraCssText: "border-radius:12px;box-shadow:0 16px 40px rgba(0,0,0,.45);",
+    extraCssText: "border-radius:12px;box-shadow:0 16px 40px rgba(0,0,0,.45);max-width:min(320px, calc(100vw - 16px));white-space:normal;word-break:break-word;",
   };
 }
 

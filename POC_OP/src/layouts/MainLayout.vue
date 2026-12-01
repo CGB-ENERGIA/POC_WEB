@@ -180,6 +180,8 @@ const $q = useQuasar();
 
 // Mesma família de fonte da interface em todos os gráficos (ECharts desenha em canvas e não herda do CSS)
 provide(THEME_KEY, {
+  // O balão (tooltip) sai do card e é desenhado no <body>: o fundo rebaixado do gráfico tem overflow escondido e cortava o texto
+  tooltip: { appendTo: () => document.body, confine: true, transitionDuration: 0 },
   textStyle: { fontFamily: '"Inter", system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif' },
 });
 
