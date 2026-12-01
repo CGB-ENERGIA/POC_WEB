@@ -123,8 +123,18 @@ body.body--dark {
   display: flex;
   flex-direction: column;
 }
-.chart-card:not(.chart-card--vertical) > .q-card__section.q-pb-none {
-  min-height: 58px;
+// Cabeçalho do card com altura fixa para 2 linhas de subtítulo: se um subtítulo quebrar de linha, o fundo do gráfico
+// continua começando na mesma altura dos cards vizinhos.
+.chart-card > .q-card__section.q-pb-none {
+  min-height: 80px;
+}
+
+// O fundo do gráfico ocupa todo o espaço que sobra no card (a altura declarada no gráfico é o tamanho base), então a base
+// dos fundos também fica alinhada entre cards da mesma linha. Não entra em loop porque a base vem da altura declarada,
+// não do tamanho do canvas. (Gráficos .chart-fill, sem altura declarada, usam flex-basis 0 mais acima.)
+.chart-card > .q-card__section:last-child > x-vue-echarts:not(.chart-fill),
+.cat-card > .q-card__section:last-child > x-vue-echarts:not(.chart-fill) {
+  flex: 1 1 auto;
 }
 
 // Hover só nos cards clicáveis ou de resumo: sobem um pouco e ganham brilho vinho
