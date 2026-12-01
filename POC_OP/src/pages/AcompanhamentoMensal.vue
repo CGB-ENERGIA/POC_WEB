@@ -814,7 +814,7 @@ function singleBar(labels: string[], data: number[], selected?: string | number 
  * para o traço aparecer sobre a barra onde o realizado ultrapassa a meta.
  */
 function metaLineSeries(labels: string[], meta: number) {
-  const cor = "#0ea5e9";
+  const cor = chartInk.meta;
   return {
     name: "Meta",
     type: "line" as const,
@@ -829,7 +829,7 @@ function metaLineSeries(labels: string[], meta: number) {
       symbol: ["none", "none"] as ["none", "none"],
       animation: false,
       data: [{ yAxis: meta }],
-      lineStyle: { color: cor, width: 2, type: "dashed" as const },
+      lineStyle: { color: cor, width: 2, type: "dashed" as const, shadowColor: chartInk.metaHalo, shadowBlur: 3 },
       label: {
         show: true,
         position: "insideEndTop" as const,
@@ -853,7 +853,7 @@ const chartMetaMes = computed(() => ({
     formatter: (p: { value: number }) =>
       tipHtml(`${mesLabel.value} · ${filters.ano}`, [
         { label: "Realizado", value: String(p.value), color: chartInk.ok },
-        { label: "Meta", value: String(metaMensal.value), color: "#0ea5e9" },
+        { label: "Meta", value: String(metaMensal.value), color: chartInk.meta },
       ], viz.observadorNome || (ativo(filters.base) ? valores(filters.base).map(nomeBase).join(", ") : undefined)),
   },
   grid: { left: 12, right: 36, top: 52, bottom: 28 },
@@ -879,7 +879,7 @@ const chartMetaSemana = computed(() => {
       formatter: (p: { name: string; value: number; dataIndex: number }) =>
         tipHtml(p.name, [
           { label: "Realizado", value: String(p.value), color: chartInk.ok },
-          { label: "Meta da semana", value: String(Math.round(weekMeta)), color: "#0ea5e9" },
+          { label: "Meta da semana", value: String(Math.round(weekMeta)), color: chartInk.meta },
         ], "Clique para filtrar as outras visões"),
     },
     grid: { left: 12, right: 36, top: 52, bottom: 28 },
@@ -966,7 +966,7 @@ const chartObservador = computed(() => {
   const maxY = Math.max(4, ...rows.map(r => Math.max(r.realizado, r.meta)), 0) + 2;
   const okColor = chartInk.ok;
   const missColor = chartInk.miss;
-  const metaTick = "#0ea5e9";
+  const metaTick = chartInk.meta;
   const todos = verTodosObs.value;
   const porLinha = porLinhaObs.value;
   const multi = todos && rows.length > porLinha;
@@ -1066,7 +1066,7 @@ const chartObservador = computed(() => {
         return {
           type: "line",
           shape: { x1: cx - 11, y1: cy, x2: cx + 11, y2: cy },
-          style: { stroke: metaTick, lineWidth: 2, opacity: api.value(2) },
+          style: { stroke: metaTick, lineWidth: 2, opacity: api.value(2), shadowColor: chartInk.metaHalo, shadowBlur: 3 },
         };
       },
     },

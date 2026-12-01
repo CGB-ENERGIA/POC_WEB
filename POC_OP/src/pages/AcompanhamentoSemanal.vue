@@ -1144,7 +1144,7 @@ const barObservadores = computed(() => {
   const maxY = Math.max(2, ...rows.map(r => Math.max(r.contado, r.meta)), 0) + 1.8;
   const okColor = chartInk.ok;
   const missColor = chartInk.miss;
-  const metaTick = "#0ea5e9";
+  const metaTick = chartInk.meta;
   const todos = verTodosObs.value;
   const porLinha = porLinhaObs.value;
   const multi = todos && rows.length > porLinha;
@@ -1245,7 +1245,7 @@ const barObservadores = computed(() => {
         return {
           type: "line",
           shape: { x1: cx - 11, y1: cy, x2: cx + 11, y2: cy },
-          style: { stroke: metaTick, lineWidth: 2, opacity: api.value(2) },
+          style: { stroke: metaTick, lineWidth: 2, opacity: api.value(2), shadowColor: chartInk.metaHalo, shadowBlur: 3 },
         };
       },
     },

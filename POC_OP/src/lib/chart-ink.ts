@@ -14,6 +14,9 @@ export const chartInk = reactive({
   missHi: "#e11d48",
   missBar: "#9f1239",
   metaTick: "#9f1239",
+  /** Linha/valor da meta: tinta de alto contraste + halo, legível sobre barra verde, barra vermelha e fundo. */
+  meta: "#0f172a",
+  metaHalo: "rgba(255, 255, 255, 0.95)",
   tipBg: "#ffffff",
   tipBorder: "#e2e8f0",
   tipText: "#0f172a",
@@ -34,6 +37,8 @@ export function applyChartInk(dark: boolean) {
     chartInk.missHi = "#fda4af";
     chartInk.missBar = "#f43f5e";
     chartInk.metaTick = "#fecdd3";
+    chartInk.meta = "#f8fafc";
+    chartInk.metaHalo = "rgba(0, 0, 0, 0.9)";
     chartInk.tipBg = "#0d1016";
     chartInk.tipBorder = "#232a38";
     chartInk.tipText = "#f8fafc";
@@ -52,6 +57,8 @@ export function applyChartInk(dark: boolean) {
   chartInk.missHi = "#e11d48";
   chartInk.missBar = "#9f1239";
   chartInk.metaTick = "#9f1239";
+  chartInk.meta = "#0f172a";
+  chartInk.metaHalo = "rgba(255, 255, 255, 0.95)";
   chartInk.tipBg = "#ffffff";
   chartInk.tipBorder = "#e2e8f0";
   chartInk.tipText = "#0f172a";
