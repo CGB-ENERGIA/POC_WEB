@@ -1382,15 +1382,23 @@ const lineWeekly = computed(() => {
         const total = weekData.reduce((a, b) => a + b, 0);
         const pct = total ? Math.round((v / total) * 1000) / 10 : 0;
         const i = SEMANAS.indexOf(p[0]?.name ?? "");
-        return tipHtml(p[0]?.name ?? "Semana", [
-          { label: "Observações", value: String(v), color: chartInk.miss },
-          { label: "Meta da semana", value: String(metas[i] ?? 0), color: chartInk.meta },
-          { label: "Do mês", value: `${pct}%`.replace(".", ",") },
-        ], "Clique para abrir esta semana");
+        return tipRealizadoMeta({
+          nome: p[0]?.name ?? "Semana",
+          funcao: `${String(pct).replace(".", ",")}% das observações do mês`,
+          realizado: v,
+          meta: metas[i] ?? 0,
+          rotuloMeta: "Meta da semana",
+          dica: "Clique para abrir esta semana",
+        });
       },
     },
     grid: { left: 12, right: 28, top: 52, bottom: temVale ? 44 : 32 },
-    xAxis: { ...cleanXAxis(["1ª Semana","2ª Semana","3ª Semana","4ª Semana"]), axisLine: { show: false } },
+    // ponteiro do eixo ligado: sem ele o balão por eixo não abre (faixa suave atrás da semana sob o mouse)
+    xAxis: {
+      ...cleanXAxis(["1ª Semana","2ª Semana","3ª Semana","4ª Semana"]),
+      axisLine: { show: false },
+      axisPointer: { show: true, type: "shadow" as const, shadowStyle: { color: "rgba(148,163,184,.14)" }, z: 0 },
+    },
     yAxis: { ...silentYAxis, min: 0, max: maxY },
     series: [{
       type: "line" as const,
