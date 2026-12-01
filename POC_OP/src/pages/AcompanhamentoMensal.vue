@@ -784,7 +784,7 @@ function singleBar(labels: string[], data: number[], selected?: string | number 
     name: "Realizado",
     type: "bar" as const,
     cursor: "pointer",
-    z: 3, // acima da markLine da meta — a vela cobre o traço quando ultrapassa
+    z: 3, // abaixo da linha de meta (z:5): o traço tracejado passa por cima da barra
     data: data.map((v, i) => {
       const key = labels[i];
       const dimmed = Array.isArray(selected)
@@ -810,29 +810,37 @@ function singleBar(labels: string[], data: number[], selected?: string | number 
 }
 
 /**
- * Meta como série line (z baixo). O markLine do próprio bar fica por cima da vela;
- * com line + z:1 a barra (z:3) cobre o traço onde ultrapassa a meta.
+ * Meta como série line TRACEJADA e NA FRENTE do realizado (z acima da barra, que é z:3),
+ * para o traço aparecer sobre a barra onde o realizado ultrapassa a meta.
  */
 function metaLineSeries(labels: string[], meta: number) {
+  const cor = "#0ea5e9";
   return {
     name: "Meta",
     type: "line" as const,
     silent: true,
     symbol: "none" as const,
-    z: 1,
+    z: 5,
     animation: false,
     data: labels.map(() => meta),
-    lineStyle: { color: "#0ea5e9", width: 2 },
-    endLabel: {
-      show: true,
-      formatter: `Meta: ${Math.round(meta)}`,
-      color: "#0ea5e9",
-      fontWeight: "bold" as const,
-      fontSize: 11,
-      offset: [4, -10],
-      backgroundColor: chartInk.halo,
-      padding: [2, 5] as [number, number],
-      borderRadius: 3,
+    lineStyle: { opacity: 0 }, // a linha visível é a markLine: ela atravessa o gráfico todo, mesmo com uma barra só
+    markLine: {
+      silent: true,
+      symbol: ["none", "none"] as ["none", "none"],
+      animation: false,
+      data: [{ yAxis: meta }],
+      lineStyle: { color: cor, width: 2, type: "dashed" as const },
+      label: {
+        show: true,
+        position: "insideEndTop" as const,
+        formatter: `Meta: ${Math.round(meta)}`,
+        color: cor,
+        fontWeight: "bold" as const,
+        fontSize: 11,
+        backgroundColor: chartInk.halo,
+        padding: [2, 5] as [number, number],
+        borderRadius: 3,
+      },
     },
     emphasis: { disabled: true },
   };
