@@ -224,6 +224,11 @@ const linksList: EssentialLinkProps[] = [
     link: "/"
   },
   {
+    label: "Insights de Segurança",
+    icon: "mdi-lightbulb-on-outline",
+    link: "/insights"
+  },
+  {
     label: "Acompanhamento Semanal",
     icon: "mdi-calendar-week",
     link: "/acompanhamento-semanal"
