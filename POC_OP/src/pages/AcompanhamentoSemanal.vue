@@ -1341,6 +1341,11 @@ const lineWeekly = computed(() => {
   const weekData = [1, 2, 3, 4].map(s => bySemana.value[s] ?? 0);
   const weekAvg = Math.round(weekData.reduce((a, b) => a + b, 0) / Math.max(weekData.filter(Boolean).length, 1));
   const temVale = weekData.some((_, i) => rotuloLinhaSemana(weekData, i).position === "bottom");
+  // Meta de cada semana: a soma das metas dos observadores dividida pelas semanas escolhidas
+  const metaSem = Math.round(metaTotal.value / Math.max(semanasNum.value.length, 1));
+  const topo = Math.max(...weekData, metaSem, 1);
+  // Média e meta quase na mesma altura: os rótulos se afastam para não se sobrepor
+  const coladas = metaSem > 0 && Math.abs(metaSem - weekAvg) / topo < 0.09;
   return {
     tooltip: {
       ...tooltipSkin("axis"),
@@ -1354,9 +1359,10 @@ const lineWeekly = computed(() => {
         ], "Clique para abrir esta semana");
       },
     },
-    grid: { left: 12, right: 28, top: 52, bottom: temVale ? 44 : 32 },
+    // right maior: o rótulo "Média: N" fica à direita do fim da linha, dentro do gráfico (antes era cortado: "Médi")
+    grid: { left: 12, right: 84, top: 52, bottom: temVale ? 44 : 32 },
     xAxis: { ...cleanXAxis(["1ª Semana","2ª Semana","3ª Semana","4ª Semana"]), axisLine: { show: false } },
-    yAxis: { ...silentYAxis, min: 0 },
+    yAxis: { ...silentYAxis, min: 0, max: topo * 1.18 },
     series: [{
       type: "line" as const,
       data: weekData.map((v, i) => {
@@ -1392,8 +1398,22 @@ const lineWeekly = computed(() => {
         silent: true,
         symbol: "none",
         lineStyle: { color: C.l1, type: "dashed" as const, width: 1.5 },
-        label: { position: "end" as const, fontSize: 10, color: C.l1, formatter: `Média: ${weekAvg}` },
-        data: [{ type: "average" as const }]
+        label: {
+          position: "end" as const,
+          distance: 6,
+          fontSize: 11,
+          fontWeight: "bold" as const,
+          color: chartInk.axis,
+        },
+        data: [
+          // a linha fica exatamente no valor escrito no rótulo (média das semanas com observação)
+          { yAxis: weekAvg, label: { formatter: `Média: ${weekAvg}`, offset: [0, coladas ? 9 : 0] } },
+          ...(metaSem > 0 ? [{
+            yAxis: metaSem,
+            label: { formatter: `Meta: ${metaSem}`, color: chartInk.meta, offset: [0, coladas ? -9 : 0] },
+            lineStyle: { color: chartInk.meta, type: "dashed" as const, width: 2, shadowColor: chartInk.metaHalo, shadowBlur: 3 },
+          }] : []),
+        ]
       }
     }]
   };
