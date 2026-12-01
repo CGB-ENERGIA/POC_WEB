@@ -165,7 +165,9 @@ body.body--dark {
 }
 
 // Gráfico que cresce junto com o card (altura mínima definida no próprio gráfico)
-.chart-fill { flex: 1 1 auto; }
+// flex-basis 0: o tamanho do canvas (que o ECharts ajusta ao próprio gráfico) não pode voltar a empurrar o card,
+// senão o card cresce uns pixels a cada medição e o gráfico "derrete" para baixo.
+.chart-fill { flex: 1 1 0; min-height: 0; }
 
 x-vue-echarts {
   display: block;
