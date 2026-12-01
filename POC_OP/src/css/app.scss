@@ -779,8 +779,9 @@ body.body--dark {
 body.body--dark { --focus-ring: #fda4af; }
 .filter-bar { --focus-ring: #fda4af; }
 
-// Campos do Quasar (q-input/q-select) já sinalizam o foco no próprio controle: sem o anel por cima, que virava um quadro vermelho
-:is(button, a, [role="button"], [tabindex]:not([tabindex="-1"]), summary, input, select, textarea):not(.q-field__native, .q-field__input):focus-visible,
+// Campos de texto (inputs, selects, textareas) não recebem o anel: o cursor piscando e o estilo do próprio campo
+// (borda/rótulo) já mostram o foco, e o anel por cima virava um quadro vermelho. Só checkbox/radio/range usam o anel.
+:is(button, a, [role="button"], [tabindex]:not([tabindex="-1"]), summary, input[type="checkbox"], input[type="radio"], input[type="range"]):not(.q-field__native, .q-field__input):focus-visible,
 .pill:focus-visible,
 .filter-fab:focus-visible,
 .kpi-card--click:focus-visible,
@@ -789,7 +790,8 @@ body.body--dark { --focus-ring: #fda4af; }
   outline-offset: 2px !important;
   border-radius: inherit;
 }
-.q-field__native:focus-visible, .q-field__input:focus-visible { outline: none !important; }
+.q-field__native:focus-visible, .q-field__input:focus-visible,
+input:not([type="checkbox"], [type="radio"], [type="range"]):focus-visible, textarea:focus-visible, select:focus-visible { outline: none !important; }
 
 // Texto só para leitor de tela
 .sr-only {
