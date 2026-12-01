@@ -1644,26 +1644,26 @@ $inactive-text:#475569;
 
 // ── Dark mode ─────────────────────────────────────────────────────────────────
 .body--dark {
-  .relatorio-page { background: #0f172a; }
-  .filter-bar { background: #1e293b; border-bottom-color: #334155; }
-  .pill { background: #1e293b; border-color: #334155; color: var(--poc-muted);
+  .relatorio-page { background: #090b10; }
+  .filter-bar { background: #11141b; border-bottom-color: #232a38; }
+  .pill { background: #11141b; border-color: #232a38; color: var(--poc-muted);
     &:hover:not(.pill--active) { border-color: $brand; color: #fca5a5; background: rgba($brand, .1); }
     &--active { background: $brand; color: #fff; border-color: $brand; }
   }
-  .filter-divider { background: #334155; }
+  .filter-divider { background: #232a38; }
   .filter-chip { background: rgba($brand, .2); }
-  .filter-clear { border-color: #334155; color: #64748b; }
+  .filter-clear { border-color: #232a38; color: #64748b; }
   .fgroup__label { color: #64748b; }
   .gerente-select {
-    :deep(.q-field__control) { background: #1e293b; border-color: #334155; }
+    :deep(.q-field__control) { background: #11141b; border-color: #232a38; }
     :deep(.q-field__native) { color: var(--poc-muted); }
   }
-  .nv-row { border-bottom-color: #334155; }
+  .nv-row { border-bottom-color: #232a38; }
   .nv-nome { color: #e2e8f0; }
   .kpi-stat-label { color: var(--poc-muted); }
   .kpi-stat-sub { color: #64748b; }
-  .icit-table :deep(thead th) { background: #1e293b; color: var(--poc-muted); }
-  .icit-badge--none { color: #64748b; background: #1e293b; }
+  .icit-table :deep(thead th) { background: #11141b; color: var(--poc-muted); }
+  .icit-badge--none { color: #64748b; background: #11141b; }
 }
 .fade-enter-active, .fade-leave-active { transition: opacity .2s; }
 .fade-enter-from, .fade-leave-to { opacity: 0; }
@@ -1677,7 +1677,7 @@ $inactive-text:#475569;
 .body--dark .echarts-tooltip {
   background: #0b1220 !important;
   color: #f8fafc !important;
-  border-color: #334155 !important;
+  border-color: #232a38 !important;
 }
 
 .funcao-atalhos { display: flex; gap: 6px; padding: 8px 12px; border-bottom: 1px solid rgba(148, 163, 184, .25); }

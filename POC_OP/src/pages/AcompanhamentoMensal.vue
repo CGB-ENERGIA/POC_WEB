@@ -1386,17 +1386,17 @@ $label-color:  var(--poc-muted);
 
 // ── Dark mode ─────────────────────────────────────────────────────────────────
 .body--dark {
-  .acomp-mensal { background: #0f172a; }
+  .acomp-mensal { background: #090b10; }
 
   .filter-bar {
-    background: #1e293b;
-    border-bottom-color: #334155;
+    background: #11141b;
+    border-bottom-color: #232a38;
     box-shadow: 0 2px 12px rgba(0,0,0,.3);
   }
 
   .pill {
-    background: #1e293b;
-    border-color: #334155;
+    background: #11141b;
+    border-color: #232a38;
     color: var(--poc-muted);
 
     &:hover:not(.pill--active) {
@@ -1411,9 +1411,9 @@ $label-color:  var(--poc-muted);
     }
   }
 
-  .filter-divider  { background: #334155; }
+  .filter-divider  { background: #232a38; }
   .filter-chip { background: rgba($brand, .2); }
-  .filter-clear { border-color: #334155; color: #64748b; }
+  .filter-clear { border-color: #232a38; color: #64748b; }
   .fgroup__label   { color: #64748b; }
 }
 </style>

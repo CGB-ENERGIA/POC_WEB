@@ -1107,15 +1107,15 @@ $label-color:  var(--poc-muted);
 
 // ── Dark mode ─────────────────────────────────────────────────────────────────
 .body--dark {
-  .indice-page { background: #0f172a; }
-  .filter-bar { background: #1e293b; border-bottom-color: #334155; }
-  .pill { background: #1e293b; border-color: #334155; color: var(--poc-muted);
+  .indice-page { background: #090b10; }
+  .filter-bar { background: #11141b; border-bottom-color: #232a38; }
+  .pill { background: #11141b; border-color: #232a38; color: var(--poc-muted);
     &:hover:not(.pill--active) { border-color: $brand; color: #fca5a5; background: rgba($brand, .1); }
     &--active { background: $brand; color: #fff; border-color: $brand; }
   }
-  .filter-divider { background: #334155; }
+  .filter-divider { background: #232a38; }
   .filter-chip { background: rgba($brand, .2); }
-  .filter-clear { border-color: #334155; color: #64748b; }
+  .filter-clear { border-color: #232a38; color: #64748b; }
   .fgroup__label   { color: #64748b; }
 }
 

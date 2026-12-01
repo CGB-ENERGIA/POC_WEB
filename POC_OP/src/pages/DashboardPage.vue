@@ -327,13 +327,13 @@ const lineOption = computed(() => {
   const mesData = meses.map(m => byMes.value[m.value] || null)
 
   const isDark  = $q.dark.isActive
-  const bg       = isDark ? "#1e293b"                 : "#ffffff"
+  const bg       = isDark ? "#11141b"                 : "#ffffff"
   const border   = isDark ? "rgba(139,28,43,0.45)"    : "rgba(139,28,43,0.2)"
   const textSub  = isDark ? "#94a3b8"                 : "#6b7280"
   const splitLn  = isDark ? "rgba(255,255,255,0.06)"  : "#f1f5f9"
   const axisLn   = isDark ? "rgba(255,255,255,0.1)"   : "#e5e7eb"
   const lblColor = isDark ? "#94a3b8"                 : "#475569"
-  const dotBdr   = isDark ? "#0f172a"                 : "#ffffff"
+  const dotBdr   = isDark ? "#11141b"                 : "#ffffff"
 
   const validVals = mesData.filter((v): v is number => v !== null && v > 0)
   const avg = validVals.length ? validVals.reduce((a, b) => a + b, 0) / validVals.length : 0
@@ -675,7 +675,7 @@ $red:    #dc2626;
   }
 
   &__title {
-    font-size: 14px;
+    font-size: 15px;
     font-weight: 700;
     color: #111827;
     line-height: 1.3;

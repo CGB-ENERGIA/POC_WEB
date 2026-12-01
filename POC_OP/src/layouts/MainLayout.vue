@@ -9,6 +9,7 @@
           icon="menu"
           aria-label="Menu"
           color="white"
+          class="lt-md"
           @click.stop="toggleLeftDrawer"
         />
 
@@ -36,6 +37,20 @@
         <q-space />
 
         <q-btn
+          v-if="fullscreenSupported"
+          flat
+          dense
+          round
+          :icon="isFullscreen ? 'mdi-fullscreen-exit' : 'mdi-fullscreen'"
+          color="white"
+          aria-label="Tela cheia"
+          class="gt-sm"
+          @click.stop="toggleFullscreen"
+        >
+          <q-tooltip>{{ isFullscreen ? "Sair da tela cheia" : "Tela cheia" }}</q-tooltip>
+        </q-btn>
+
+        <q-btn
           flat
           dense
           round
@@ -53,7 +68,7 @@
       </q-toolbar>
     </q-header>
 
-    <q-drawer v-model="leftDrawerOpen" show-if-above bordered class="app-drawer">
+    <q-drawer v-model="leftDrawerOpen" show-if-above bordered :width="DRAWER_W" class="app-drawer">
       <div class="sidebar-brand">
         <BrandLogo stacked :size="72" :title="BRAND.name" :subtitle="BRAND.tagline" />
       </div>
@@ -123,6 +138,22 @@
       </div>
     </q-drawer>
 
+    <!-- Botão de recolher/expandir o menu: preso à borda externa superior do menu lateral -->
+    <button
+      type="button"
+      class="drawer-toggle"
+      :class="{ 'drawer-toggle--closed': !leftDrawerOpen }"
+      :style="{ left: leftDrawerOpen ? `${DRAWER_W - 14}px` : '0px' }"
+      :aria-label="leftDrawerOpen ? 'Recolher menu' : 'Expandir menu'"
+      :aria-expanded="leftDrawerOpen"
+      @click="toggleLeftDrawer"
+    >
+      <q-icon :name="leftDrawerOpen ? 'mdi-chevron-left' : 'mdi-chevron-right'" size="20px" />
+      <q-tooltip anchor="center right" self="center left" :offset="[8, 0]">
+        {{ leftDrawerOpen ? "Recolher menu" : "Expandir menu" }}
+      </q-tooltip>
+    </button>
+
     <q-page-container>
       <router-view />
     </q-page-container>
@@ -130,7 +161,8 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, watch, onMounted, onUnmounted } from "vue";
+import { ref, computed, watch, provide, onMounted, onUnmounted } from "vue";
+import { THEME_KEY } from "vue-echarts";
 import { carregarSemanas } from "@/lib/semanas";
 import { useQuasar } from "quasar";
 import BrandLogo from "@/components/BrandLogo.vue";
@@ -145,6 +177,12 @@ import { applyChartInk } from "@/lib/chart-ink";
 import { ultimaValidacao, carregarUltimaValidacao, formatarValidacao } from "@/lib/ultima-validacao";
 
 const $q = useQuasar();
+
+// Mesma família de fonte da interface em todos os gráficos (ECharts desenha em canvas e não herda do CSS)
+provide(THEME_KEY, {
+  textStyle: { fontFamily: '"Inter", system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif' },
+});
+
 watch(() => $q.dark.isActive, (dark) => applyChartInk(dark), { immediate: true });
 const { user, signOut } = useAuth();
 const isAdmin = computed(() => ehAdmin(user.value?.email));
@@ -269,10 +307,35 @@ const fieldLinks: EssentialLinkProps[] = [
   },
 ];
 
+const DRAWER_W = 300;
 const leftDrawerOpen = ref(false);
 
 function toggleLeftDrawer() {
   leftDrawerOpen.value = !leftDrawerOpen.value;
+}
+
+// Tela cheia: o relatório ocupa a tela toda (o menu recolhe e volta ao estado anterior ao sair)
+const fullscreenSupported = typeof document !== "undefined" && !!document.documentElement.requestFullscreen;
+const isFullscreen = ref(false);
+let menuAbertoAntes = false;
+
+async function toggleFullscreen() {
+  try {
+    if (document.fullscreenElement) {
+      await document.exitFullscreen();
+    } else {
+      menuAbertoAntes = leftDrawerOpen.value;
+      await document.documentElement.requestFullscreen();
+    }
+  } catch {
+    /* navegador sem permissão para tela cheia: segue normal */
+  }
+}
+
+function aoMudarTelaCheia() {
+  const ativa = !!document.fullscreenElement;
+  isFullscreen.value = ativa;
+  leftDrawerOpen.value = ativa ? false : menuAbertoAntes;
 }
 
 function toggleDarkMode() {
@@ -285,6 +348,7 @@ onMounted(() => {
   void carregarUltimaValidacao();
   timerValidacao = window.setInterval(() => void carregarUltimaValidacao(), 120_000);
   document.addEventListener("visibilitychange", aoVoltarParaAba);
+  document.addEventListener("fullscreenchange", aoMudarTelaCheia);
   const saved = localStorage.getItem("darkMode");
   if (saved !== null) {
     $q.dark.set(saved === "true");
@@ -294,10 +358,11 @@ onMounted(() => {
 onUnmounted(() => {
   window.clearInterval(timerValidacao);
   document.removeEventListener("visibilitychange", aoVoltarParaAba);
+  document.removeEventListener("fullscreenchange", aoMudarTelaCheia);
 });
 </script>
 
-<style scoped>
+<style scoped lang="scss">
 .header-validacao {
   display: flex;
   align-items: center;
@@ -315,6 +380,47 @@ onUnmounted(() => {
 .header-validacao strong { font-weight: 700; font-variant-numeric: tabular-nums; }
 @media (max-width: 599px) {
   .header-validacao { font-size: 11px; padding: 3px 8px; }
+}
+
+// ── Botão de recolher o menu (borda externa superior do menu lateral) ──────────
+.drawer-toggle {
+  position: fixed;
+  top: 74px;
+  z-index: 1100;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 1px solid #e2e8f0;
+  border-radius: 50%;
+  background: #fff;
+  color: #7a1225;
+  cursor: pointer;
+  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.18);
+  transition: left .3s cubic-bezier(0.16, 1, 0.3, 1), width .2s ease, height .2s ease,
+    border-radius .2s ease, background .18s ease, color .18s ease, box-shadow .18s ease;
+  outline: none;
+
+  &:hover { background: #7a1225; color: #fff; border-color: #7a1225; box-shadow: 0 6px 18px rgba(122, 18, 37, 0.35); }
+  &:focus-visible { box-shadow: 0 0 0 3px rgba(196, 33, 58, 0.45); }
+
+  // Menu recolhido: vira uma aba colada na borda esquerda da tela
+  &--closed {
+    width: 18px;
+    height: 44px;
+    border-left: none;
+    border-radius: 0 12px 12px 0;
+  }
+}
+.body--dark .drawer-toggle {
+  background: #11141b;
+  border-color: #232a38;
+  color: #fca5a5;
+  &:hover { background: #c4213a; color: #fff; border-color: #c4213a; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .drawer-toggle { transition: none; }
 }
 
 .sidebar-section-label {

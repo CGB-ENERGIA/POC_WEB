@@ -1044,25 +1044,25 @@ $icit-red:    #dc2626;
 
 /* ─── Dark mode ──────────────────────────────────────────────────────────── */
 .body--dark {
-  .hist-page    { background: #0f172a; }
-  .hist-header  { background: #1e293b; border-bottom-color: #334155; box-shadow: 0 2px 12px rgba(0,0,0,.3); }
+  .hist-page    { background: #090b10; }
+  .hist-header  { background: #11141b; border-bottom-color: #232a38; box-shadow: 0 2px 12px rgba(0,0,0,.3); }
   .hist-title   { color: #fca5a5; }
   .hist-date    { color: #475569; }
-  .date-muted   { color: #334155; }
+  .date-muted   { color: #232a38; }
   .filtrar-label { color: #475569; }
-  .filtro-btn--dark { background: #334155; }
+  .filtro-btn--dark { background: #232a38; }
 
   .fgroup__label  { color: #475569; }
-  .filter-divider { background: #334155; }
+  .filter-divider { background: #232a38; }
 
   .pill {
-    background: #1e293b; border-color: #334155; color: var(--poc-muted);
+    background: #11141b; border-color: #232a38; color: var(--poc-muted);
     &:hover:not(.pill--active) { border-color: $brand; color: #fca5a5; background: rgba($brand,.1); }
     &--active { background: $brand; color: #fff; border-color: $brand; }
   }
   .prefixo-select {
-    :deep(.q-field__control)        { background: #1e293b; }
-    :deep(.q-field__control::before){ border-color: #334155; }
+    :deep(.q-field__control)        { background: #11141b; }
+    :deep(.q-field__control::before){ border-color: #232a38; }
     :deep(.q-field__control:hover::before) { border-color: $brand; }
     :deep(.q-field--focused .q-field__control::before) { border-color: $brand; }
     :deep(.q-field__native)         { color: var(--poc-muted); }
@@ -1071,15 +1071,15 @@ $icit-red:    #dc2626;
 
   .hist-table {
     .td-prefix {
-      background: #1e293b;
+      background: #11141b;
       color: #e2e8f0;
-      border-right-color: #334155;
+      border-right-color: #232a38;
     }
     .table-row {
       &:hover .td-prefix { background: #273549; }
-      &:hover .td-empty  { background: #162032; }
+      &:hover .td-empty  { background: #0d1016; }
     }
-    .td-empty { background: #0f172a; }
+    .td-empty { background: #090b10; }
     .td-loading { color: #475569; }
   }
 
@@ -1134,18 +1134,18 @@ $icit-red:    #dc2626;
 }
 
 .body--dark .icit-det {
-  background: #1e293b;
-  &__head { border-bottom-color: #334155; }
+  background: #11141b;
+  &__head { border-bottom-color: #232a38; }
   &__prefixo { color: #e2e8f0; }
   &__periodo, &__icit { color: var(--poc-muted); }
   &__acid-titulo { color: #e2e8f0; }
-  &__card { background: #0f172a; border-color: #334155; }
+  &__card { background: #090b10; border-color: #232a38; }
   &__card-num { color: #e2e8f0; }
-  &__scroll { border-color: #334155; }
+  &__scroll { border-color: #232a38; }
   &__table {
-    th, td { border-bottom-color: #334155; color: #cbd5e1; }
-    th { background: #0f172a; color: #e2e8f0; }
-    tfoot td { background: #0f172a; border-top-color: #475569; color: #e2e8f0; }
+    th, td { border-bottom-color: #232a38; color: #cbd5e1; }
+    th { background: #090b10; color: #e2e8f0; }
+    tfoot td { background: #090b10; border-top-color: #475569; color: #e2e8f0; }
   }
   &__conf { background: rgba(74, 222, 128, .16); color: #86efac; }
   &__inc  { background: rgba(251, 113, 133, .16); color: #fda4af; }

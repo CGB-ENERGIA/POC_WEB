@@ -16,6 +16,12 @@ body:not(.body--dark) {
   box-shadow: 0 8px 24px rgba(122, 18, 37, 0.22) !important;
 }
 
+// Tema escuro: cabeçalho mais profundo, combinando com o fundo quase preto
+body.body--dark .app-header {
+  background: linear-gradient(135deg, #5c0e1c 0%, #3d0912 55%, #1f050a 100%) !important;
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.55) !important;
+}
+
 .app-header__toolbar {
   min-height: 60px;
   padding-right: 12px;
@@ -48,7 +54,7 @@ body:not(.body--dark) {
   padding-top: 8px;
 }
 
-// ── Chart quadrants (equal height in a row; light right shadow) ──────────────
+// ── Chart quadrants (equal height in a row) ───────────────────────────────────
 .chart-card,
 .dash-card,
 .cat-card {
@@ -56,9 +62,18 @@ body:not(.body--dark) {
   display: flex;
   flex-direction: column;
   overflow: visible;
+  border-radius: 16px !important;
+  border: 1px solid rgba(148, 163, 184, 0.22) !important;
   box-shadow:
-    12px 2px 20px -6px rgba(15, 23, 42, 0.22),
-    6px 0 14px -4px rgba(122, 18, 37, 0.14) !important;
+    0 1px 2px rgba(15, 23, 42, 0.05),
+    0 12px 28px -12px rgba(15, 23, 42, 0.22) !important;
+  transition: box-shadow .25s ease, transform .25s ease;
+
+  &:hover {
+    box-shadow:
+      0 1px 2px rgba(15, 23, 42, 0.06),
+      0 18px 36px -14px rgba(122, 18, 37, 0.28) !important;
+  }
 }
 
 .chart-card > .q-card-section:last-child,
@@ -77,12 +92,40 @@ body.body--dark {
   .chart-card,
   .dash-card,
   .cat-card {
+    border-color: rgba(148, 163, 184, 0.14) !important;
     box-shadow:
-      14px 0 28px -4px rgba(0, 0, 0, 0.72),
-      10px 0 22px -2px rgba(248, 113, 145, 0.22),
-      6px 2px 16px rgba(226, 232, 240, 0.08) !important;
+      0 1px 0 rgba(255, 255, 255, 0.04) inset,
+      0 14px 32px -10px rgba(0, 0, 0, 0.7) !important;
+
+    &:hover {
+      box-shadow:
+        0 1px 0 rgba(255, 255, 255, 0.05) inset,
+        0 18px 40px -10px rgba(0, 0, 0, 0.8),
+        0 0 0 1px rgba(196, 33, 58, 0.25) !important;
+    }
   }
 }
+
+// ─── Tipografia padronizada ────────────────────────────────────────────────────
+// Título de card de gráfico/tabela: mesmo tamanho e peso em todos os relatórios.
+.text-subtitle1.text-weight-bold {
+  font-size: 15px;
+  line-height: 1.3;
+  letter-spacing: -0.005em;
+}
+// Números e datas alinhados em coluna
+.q-table td, .q-table th, .kpi-stat-value, .kpi-card__value { font-variant-numeric: tabular-nums; }
+
+body { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; }
+
+// ─── Barra de rolagem fina e discreta ──────────────────────────────────────────
+* { scrollbar-width: thin; scrollbar-color: rgba(148, 163, 184, 0.55) transparent; }
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.5); border-radius: 999px; border: 2px solid transparent; background-clip: content-box; }
+::-webkit-scrollbar-thumb:hover { background: rgba(122, 18, 37, 0.55); background-clip: content-box; }
+::-webkit-scrollbar-track { background: transparent; }
+
+::selection { background: rgba(196, 33, 58, 0.25); }
 
 // ─── LIGHT MODE sidebar ────────────────────────────────────────────────────
 body:not(.body--dark) {
@@ -91,7 +134,7 @@ body:not(.body--dark) {
     border-right: 1px solid #e2e8f0;
 
     .q-item {
-      color: #334155;
+      color: #232a38;
       border-radius: 8px;
       margin: 2px 8px;
       transition: background 0.2s ease;
@@ -137,7 +180,7 @@ body:not(.body--dark) {
 .filter-bar:has(.filter-collapsible:not(.is-hidden)) {
   position: sticky !important;
   top: var(--app-header-h);
-  background: #0d1117 !important;
+  background: #0b0d13 !important;
   border-bottom: 1px solid rgba(255,255,255,0.06) !important;
   box-shadow: 0 1px 0 rgba(255,255,255,0.04), 0 8px 32px rgba(0,0,0,0.45) !important;
   padding: 12px 24px 10px !important;
@@ -348,6 +391,31 @@ body:not(.body--dark) {
   }
 }
 
+// ── Resumo de filtros ativos (chips) — igual em todos os relatórios ───────────
+.filter-summary { display: flex; align-items: center; gap: 6px; padding-top: 6px; flex-wrap: wrap; }
+.filter-summary__label { font-size: 11px; color: var(--poc-muted); font-weight: 600; }
+.filter-chip {
+  display: inline-flex; align-items: center; height: 22px; padding: 0 10px;
+  background: rgba(139, 28, 43, 0.1); color: #8B1C2B; border-radius: 999px;
+  font-size: 11px; font-weight: 600; max-width: 240px;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  &--hit { cursor: pointer; }
+  &--hit:hover { filter: brightness(0.92); }
+}
+.filter-clear {
+  display: inline-flex; align-items: center; gap: 3px; height: 22px; padding: 0 10px;
+  background: none; border: 1px solid #e2e8f0; border-radius: 999px;
+  font-size: 11px; color: var(--poc-muted); cursor: pointer;
+  &:hover { color: #8B1C2B; border-color: #8B1C2B; }
+}
+body.body--dark {
+  .filter-chip { background: rgba(139, 28, 43, 0.2); color: #fca5a5; }
+  .filter-clear { border-color: #232a38; }
+}
+.fgroup--gerente { min-width: 180px; }
+.gerente-popup .q-item { font-size: 12px; min-height: 32px; padding: 4px 12px; }
+.gerente-popup .q-item--active { color: #8B1C2B !important; font-weight: 600; }
+
 // ─── DARK MODE sidebar ─────────────────────────────────────────────────────
 body.body--dark {
   .text-grey-4,
@@ -423,8 +491,8 @@ body.body--dark {
   .sidebar-brand {
     background:
       radial-gradient(circle at 20% 0%, rgba(196, 33, 58, 0.16), transparent 42%),
-      linear-gradient(180deg, #111827 0%, #0f172a 100%);
-    border-bottom-color: #334155;
+      linear-gradient(180deg, #0d1016 0%, #090b10 100%);
+    border-bottom-color: #232a38;
   }
 
   .sidebar-brand .brand-logo__title {
@@ -436,7 +504,7 @@ body.body--dark {
   }
 
   .q-drawer {
-    background-color: #0f172a !important;
+    background-color: #090b10 !important;
 
     .q-item {
       color: #cbd5e1;
@@ -527,7 +595,7 @@ body.body--dark {
   .kpi-card { margin-bottom: 0; }
 }
 .body--dark .kpi-sticky {
-  background: #0f172a;
+  background: #090b10;
   border-bottom-color: rgba(255, 255, 255, 0.06);
   box-shadow: 0 8px 12px -10px rgba(0, 0, 0, 0.7);
 }

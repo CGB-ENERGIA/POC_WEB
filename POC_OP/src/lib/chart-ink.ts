@@ -27,15 +27,15 @@ export function applyChartInk(dark: boolean) {
     chartInk.faint = "#cbd5e1";
     chartInk.split = "#64748b";
     chartInk.title = "#f8fafc";
-    chartInk.halo = "#0f172a";
+    chartInk.halo = "#11141b";
     chartInk.ok = "#4ade80";
     chartInk.okHi = "#86efac";
     chartInk.miss = "#fb7185";
     chartInk.missHi = "#fda4af";
     chartInk.missBar = "#f43f5e";
     chartInk.metaTick = "#fecdd3";
-    chartInk.tipBg = "#0b1220";
-    chartInk.tipBorder = "#334155";
+    chartInk.tipBg = "#0d1016";
+    chartInk.tipBorder = "#232a38";
     chartInk.tipText = "#f8fafc";
     chartInk.tipMuted = "#94a3b8";
     return;

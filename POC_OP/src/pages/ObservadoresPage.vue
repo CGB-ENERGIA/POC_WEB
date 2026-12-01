@@ -1153,39 +1153,39 @@ $inactive-text:#475569;
 
 // ── Dark mode ─────────────────────────────────────────────────────────────────
 .body--dark {
-  .obs-page { background: #0f172a; }
-  .filter-bar { background: #1e293b; border-bottom-color: #334155; }
+  .obs-page { background: #090b10; }
+  .filter-bar { background: #11141b; border-bottom-color: #232a38; }
   .pill {
-    background: #1e293b; border-color: #334155; color: var(--poc-muted);
+    background: #11141b; border-color: #232a38; color: var(--poc-muted);
     &:hover:not(.pill--active) { border-color: $brand; color: #fca5a5; background: rgba($brand,.1); }
     &--active { background: $brand; color: #fff; border-color: $brand; }
   }
-  .filter-divider { background: #334155; }
+  .filter-divider { background: #232a38; }
   .fgroup__label { color: #64748b; }
   .gerente-select {
-    :deep(.q-field__control) { background: #1e293b; border-color: #334155; }
+    :deep(.q-field__control) { background: #11141b; border-color: #232a38; }
     :deep(.q-field__native) { color: var(--poc-muted); }
   }
   .kpi-compact__label { color: var(--poc-muted); }
   .kpi-compact__sub { color: #64748b; }
   .kpi-ring { background: conic-gradient(#16a34a var(--p), rgba(148,163,184,.22) 0); }
-  .obs-table-card { background: #1e293b; }
+  .obs-table-card { background: #11141b; }
   .obs-table {
     tbody tr {
-      &:nth-child(even) { background: #162032; }
+      &:nth-child(even) { background: #0d1016; }
       &:hover { background: rgba($brand,.08); }
-      td { border-bottom-color: #334155; color: #cbd5e1; }
+      td { border-bottom-color: #232a38; color: #cbd5e1; }
     }
     .td-nome { color: #e2e8f0; }
-    .obs-table-wrap { border-color: #334155; }
+    .obs-table-wrap { border-color: #232a38; }
   }
-  .chart-card { background: #1e293b; }
+  .chart-card { background: #11141b; }
   .chart-card-title { color: #fca5a5; }
   .filter-chip { background: rgba($brand, .2); }
-  .filter-clear { border-color: #334155; color: #64748b; }
+  .filter-clear { border-color: #232a38; color: #64748b; }
   .chart-caption { color: #64748b; }
   .obs-table tbody tr.obs-row--on td { background: rgba($brand,.28); }
-  .donut-expand-card { background: #0f172a; color: #e2e8f0; }
+  .donut-expand-card { background: #090b10; color: #e2e8f0; }
 }
 .chip-bar-enter-active { transition: opacity .22s cubic-bezier(0.16, 1, 0.3, 1), transform .22s cubic-bezier(0.16, 1, 0.3, 1); }
 .chip-bar-leave-active { transition: opacity .16s ease, transform .16s ease; }

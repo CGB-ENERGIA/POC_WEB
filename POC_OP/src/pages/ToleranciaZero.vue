@@ -975,7 +975,7 @@ $inactive-text:#475569;
   &:hover { box-shadow: 0 4px 16px rgba(0,0,0,.08); }
 }
 .chart-title {
-  font-size: 14px; font-weight: 700; color: #1e293b;
+  font-size: 15px; font-weight: 700; color: #1e293b; line-height: 1.3;
 }
 .chart-caption {
   font-size: 11px; color: $label-color; margin-top: 2px;
@@ -1041,29 +1041,29 @@ $inactive-text:#475569;
 
 // â"€â"€ Dark mode â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€
 .body--dark {
-  .tz-page { background: #0f172a; }
-  .filter-bar { background: #1e293b; border-bottom-color: #334155; }
-  .pill { background: #1e293b; border-color: #334155; color: var(--poc-muted);
+  .tz-page { background: #090b10; }
+  .filter-bar { background: #11141b; border-bottom-color: #232a38; }
+  .pill { background: #11141b; border-color: #232a38; color: var(--poc-muted);
     &:hover:not(.pill--active) { border-color: $brand; color: #fca5a5; background: rgba($brand,.1); }
     &--active { background: $brand; color: #fff; border-color: $brand; }
   }
-  .filter-divider { background: #334155; }
+  .filter-divider { background: #232a38; }
   .fgroup__label { color: #64748b; }
   .fselect {
-    :deep(.q-field__control) { background: #1e293b; border-color: #334155; }
+    :deep(.q-field__control) { background: #11141b; border-color: #232a38; }
     :deep(.q-field__native) { color: var(--poc-muted); }
   }
   .chart-title { color: #e2e8f0; }
   .chart-caption { color: #64748b; }
   .filter-chip { background: rgba($brand, .2); }
-  .filter-clear { border-color: #334155; color: #64748b; }
-  .rank-row td { color: #cbd5e1; border-bottom-color: #1e293b; }
-  .rank-row--alt td { background: #0f172a; }
+  .filter-clear { border-color: #232a38; color: #64748b; }
+  .rank-row td { color: #cbd5e1; border-bottom-color: #11141b; }
+  .rank-row--alt td { background: #090b10; }
   .rank-row--on td { background: rgba($brand, .28); }
-  .oc-table { background: #1e293b; :deep(th) { background: #0f172a; color: #e2e8f0; } :deep(td) { color: #e2e8f0; border-bottom-color: #334155; } }
+  .oc-table { background: #11141b; :deep(th) { background: #090b10; color: #e2e8f0; } :deep(td) { color: #e2e8f0; border-bottom-color: #232a38; } }
   .oc-text { color: #e2e8f0; }
   .oc-obs { color: #cbd5e1; }
-  .oc-foto { border-color: #334155; &--vazia { background: #0f172a; color: #94a3b8; } }
+  .oc-foto { border-color: #232a38; &--vazia { background: #090b10; color: #94a3b8; } }
 }
 // ── Dica do ranking (o q-tooltip vai para o body, por isso :global) ──
 :global(.tz-tip) {

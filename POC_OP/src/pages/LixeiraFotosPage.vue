@@ -476,7 +476,7 @@ $brand: #8B1C2B;
 .lx-dialog__btns { display: flex; gap: 8px; flex-wrap: wrap; }
 
 :global(.body--dark) {
-  .lx-foto, .lx-acoes { background: #111827; border-color: rgba(255, 255, 255, .08); }
+  .lx-foto, .lx-acoes { background: #0d1016; border-color: rgba(255, 255, 255, .08); }
   .lx-foto__check { background: rgba(17, 24, 39, .9); }
   .lx-grupo__head { border-bottom-color: rgba(255, 255, 255, .08); }
 }

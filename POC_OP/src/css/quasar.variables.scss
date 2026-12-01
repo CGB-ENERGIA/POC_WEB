@@ -17,8 +17,11 @@ $primary: #7a1225;
 $secondary: #9b1b32;
 $accent: #c4213a;
 
-$dark: #0f172a;
-$dark-page: #1e293b;
+// Tipografia única do sistema (todos os relatórios); o ECharts usa a mesma família (ver MainLayout)
+$typography-font-family: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+
+$dark: #11141b;
+$dark-page: #090b10;
 
 $positive: #16a34a;
 $negative: #dc2626;

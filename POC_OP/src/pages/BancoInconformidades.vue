@@ -1,13 +1,182 @@
 <template>
   <q-page class="banco-nc">
+    <q-linear-progress v-if="loading" indeterminate color="negative" style="position:sticky;top:0;z-index:200" />
 
-    <!-- ── Faixa fixa: cabeçalho + filtros (só a lista rola) ───────────────────── -->
-    <div class="banco-sticky">
+    <!-- ═══════════════════════════ FILTER BAR (mesmo padrão dos demais relatórios) ═══════════════════════════ -->
+    <div class="filter-bar">
+      <div class="filter-fab-wrap">
+        <button
+          class="filter-fab"
+          :class="{ 'filter-fab--active': filtrosAbertos }"
+          @click="filtrosAbertos = !filtrosAbertos">
+          <q-icon :name="filtrosAbertos ? `mdi-chevron-up` : `mdi-tune`" size="20px" />
+          <span class="filter-fab__label">{{ filtrosAbertos ? 'Ocultar filtros' : 'Filtros' }}</span>
+        </button>
+      </div>
+      <div class="filter-collapsible" :class="{ 'is-hidden': !filtrosAbertos }">
+      <div class="filter-bar__inner">
 
-    <!-- ── Cabeçalho ─────────────────────────────────────────────────────────── -->
+        <!-- Row 1: Semana · Mês · Ano · Gerência -->
+        <div class="filter-row">
+          <div class="fgroup">
+            <span class="fgroup__label">Semana</span>
+            <div class="pill-group">
+              <button
+                :class="['pill', !ativo(filters.semana) && 'pill--active']"
+                @click="filters.semana = 'Todos'">Todos</button>
+              <button
+                v-for="s in semanas" :key="s.value"
+                :class="['pill', marcado(filters.semana, String(s.value)) && 'pill--active']"
+                :title="marcado(filters.semana, String(s.value)) ? 'Ctrl+clique para tirar esta semana' : 'Ctrl+clique para somar esta semana'"
+                @click="toggleSemana(s.value, $event)">{{ s.label }}</button>
+            </div>
+          </div>
+          <div class="filter-divider" />
+          <div class="fgroup">
+            <span class="fgroup__label">Mês</span>
+            <div class="pill-group">
+              <button
+                v-for="m in meses" :key="m.value"
+                :class="['pill', marcado(filters.mes, String(m.value)) && 'pill--active']"
+                :title="marcado(filters.mes, String(m.value)) ? 'Ctrl+clique para tirar este mês' : 'Ctrl+clique para somar este mês'"
+                @click="toggleMes(m.value, $event)">{{ m.label }}</button>
+            </div>
+          </div>
+          <div class="filter-divider" />
+          <div class="fgroup">
+            <span class="fgroup__label">Ano</span>
+            <div class="pill-group">
+              <button
+                v-for="a in anos" :key="a"
+                :class="['pill', filters.ano === a && 'pill--active']"
+                @click="filters.ano = a">{{ a }}</button>
+            </div>
+          </div>
+          <div class="filter-divider" />
+          <div class="fgroup">
+            <span class="fgroup__label">Gerência</span>
+            <div class="pill-group">
+              <button
+                :class="['pill', !ativo(filters.gerencia) && 'pill--active']"
+                @click="filters.gerencia = 'Todos'">Todos</button>
+              <button
+                v-for="g in gerencias" :key="g"
+                :class="['pill', marcado(filters.gerencia, g) && 'pill--active']"
+                @click="toggleGerencia(g, $event)">{{ g }}</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Row 2: Base · Gerente -->
+        <div class="filter-row">
+          <div class="fgroup">
+            <span class="fgroup__label">Base</span>
+            <div class="pill-group">
+              <button
+                :class="['pill', !ativo(filters.base) && 'pill--active']"
+                @click="filters.base = 'Todos'">Todos</button>
+              <button
+                v-for="b in bases" :key="b"
+                :class="['pill', marcado(filters.base, b) && 'pill--active']"
+                @click="toggleBase(b, $event)">{{ b }}</button>
+            </div>
+          </div>
+          <div class="filter-divider" />
+          <div class="fgroup">
+            <span class="fgroup__label">Gerente</span>
+            <div class="pill-group">
+              <button
+                :class="['pill', !ativo(filters.gerente) && 'pill--active']"
+                @click="filters.gerente = 'Todos'">Todos</button>
+              <button
+                v-for="g in gerentes" :key="g"
+                :class="['pill', marcado(filters.gerente, g) && 'pill--active']"
+                @click="toggleGerente(g, $event)">{{ g }}</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Row 3: Coordenador -->
+        <div class="filter-row">
+          <div class="fgroup">
+            <span class="fgroup__label">Coordenador</span>
+            <div class="pill-group">
+              <button
+                :class="['pill', !ativo(filters.coordenador) && 'pill--active']"
+                @click="filters.coordenador = 'Todos'">Todos</button>
+              <button
+                v-for="g in coordenadores" :key="g"
+                :class="['pill', marcado(filters.coordenador, g) && 'pill--active']"
+                @click="toggleCoordenador(g, $event)">{{ g }}</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Row 4: Observador · Equipe -->
+        <div class="filter-row">
+          <div class="fgroup fgroup--gerente">
+            <span class="fgroup__label">Observador</span>
+            <q-select
+              multiple :model-value="valores(filters.observador)" @update:model-value="(v: string[]) => filters.observador = juntar(v)" :display-value="rotulo(filters.observador)"
+              :clearable="ativo(filters.observador)"
+              @clear="filters.observador = 'Todos'"
+              :options="semTodos(observadoresOpts)"
+              dense outlined hide-bottom-space
+              class="gerente-select"
+              popup-content-class="gerente-popup"
+            >
+              <template #prepend>
+                <q-icon name="mdi-eye-check" size="16px" class="gerente-icon" />
+              </template>
+              <template #option="{ itemProps, opt, selected, toggleOption }"><q-item v-bind="itemProps"><q-item-section side><q-checkbox :model-value="selected" dense @update:model-value="toggleOption(opt)" /></q-item-section><q-item-section>{{ opt }}</q-item-section></q-item></template>
+            </q-select>
+          </div>
+          <div class="fgroup fgroup--gerente">
+            <span class="fgroup__label">Equipe</span>
+            <q-select
+              multiple :model-value="valores(filters.equipe)" @update:model-value="(v: string[]) => filters.equipe = juntar(v)" :display-value="rotulo(filters.equipe)"
+              :clearable="ativo(filters.equipe)"
+              @clear="filters.equipe = 'Todos'"
+              :options="semTodos(equipesOpts)"
+              dense outlined hide-bottom-space
+              class="gerente-select"
+              popup-content-class="gerente-popup"
+            >
+              <template #prepend>
+                <q-icon name="mdi-account-group" size="16px" class="gerente-icon" />
+              </template>
+              <template #option="{ itemProps, opt, selected, toggleOption }"><q-item v-bind="itemProps"><q-item-section side><q-checkbox :model-value="selected" dense @update:model-value="toggleOption(opt)" /></q-item-section><q-item-section>{{ opt }}</q-item-section></q-item></template>
+            </q-select>
+          </div>
+        </div>
+
+      </div>
+      </div>
+
+      <transition name="chip-bar">
+        <div v-if="temFiltroAtivo" class="filter-summary">
+          <span class="filter-summary__label">Filtros ativos:</span>
+          <span class="filter-chip">{{ filters.ano }}</span>
+          <span v-if="ativo(filters.mes)" class="filter-chip filter-chip--hit" @click="filters.mes = 'Todos'">{{ rotulo(filters.mes) }}</span>
+          <span v-if="ativo(filters.semana)" class="filter-chip filter-chip--hit" @click="filters.semana = 'Todos'">{{ rotulo(filters.semana) }}</span>
+          <span v-if="ativo(filters.gerencia)" class="filter-chip filter-chip--hit" @click="filters.gerencia = 'Todos'">{{ rotulo(filters.gerencia) }}</span>
+          <span v-if="ativo(filters.gerente)" class="filter-chip filter-chip--hit" @click="filters.gerente = 'Todos'">{{ rotulo(filters.gerente) }}</span>
+          <span v-if="ativo(filters.coordenador)" class="filter-chip filter-chip--hit" @click="filters.coordenador = 'Todos'">{{ rotulo(filters.coordenador) }}</span>
+          <span v-if="ativo(filters.base)" class="filter-chip filter-chip--hit" @click="filters.base = 'Todos'">{{ rotulo(filters.base) }}</span>
+          <span v-if="ativo(filters.observador)" class="filter-chip filter-chip--hit" @click="filters.observador = 'Todos'">{{ rotulo(filters.observador) }}</span>
+          <span v-if="ativo(filters.equipe)" class="filter-chip filter-chip--hit" @click="filters.equipe = 'Todos'">{{ rotulo(filters.equipe) }}</span>
+          <button class="filter-clear" @click="limparFiltros">
+            <q-icon name="mdi-close-circle" size="14px" />
+            Limpar
+          </button>
+        </div>
+      </transition>
+    </div>
+
+    <!-- ── Cabeçalho do relatório ──────────────────────────────────────────────── -->
     <div class="banco-header">
       <div class="banco-header__info">
-        <div class="banco-header__title">BANCO DE DADOS - INCONFORMIDADES</div>
+        <div class="banco-header__title">Banco de Inconformidades</div>
         <div class="banco-header__datetime">{{ dataHora }} &nbsp;·&nbsp; Última Atualização</div>
       </div>
       <div class="banco-header__counter">
@@ -22,124 +191,7 @@
         title="Baixa em Excel as inconformidades da lista (respeitando os filtros)"
         @click="exportarExcel"
       />
-      <q-btn flat round dense icon="mdi-magnify" color="grey-7" class="banco-header__search" />
     </div>
-
-    <!-- ── Filtros ────────────────────────────────────────────────────────────── -->
-    <div class="banco-filters">
-
-      <button class="filters-toggle" @click="filtrosAbertos = !filtrosAbertos">
-        <q-icon name="mdi-filter-variant" size="18px" />
-        <span>Filtros</span>
-        <span v-if="!filtrosAbertos && filtrosAtivosCount" class="filters-toggle__badge">{{ filtrosAtivosCount }}</span>
-        <q-icon :name="filtrosAbertos ? 'mdi-chevron-up' : 'mdi-chevron-down'" size="20px" class="filters-toggle__chevron" />
-      </button>
-
-      <q-slide-transition>
-        <div v-show="filtrosAbertos">
-
-          <!-- Grade de 12 colunas: rótulo sempre em cima, cada grupo no seu lugar (colunas pela largura do painel) -->
-          <div class="filter-grid">
-
-            <div class="fgroup fgroup--ano">
-              <span class="flabel">Ano</span>
-              <div class="ano-box">{{ filters.ano }}</div>
-            </div>
-
-            <div class="fgroup fgroup--mes">
-              <span class="flabel">Mês</span>
-              <div class="fchips">
-                <button
-                  v-for="m in meses" :key="m.value"
-                  :class="['fchip', marcado(filters.mes, String(m.value)) && 'fchip--on']"
-                  @click="toggleMes(m.value, $event)"
-                >{{ m.label }}</button>
-              </div>
-            </div>
-
-            <div class="fgroup fgroup--semana">
-              <span class="flabel">Semana</span>
-              <div class="fchips">
-                <button
-                  v-for="s in semanas" :key="s.value"
-                  :class="['fchip', marcado(filters.semana, String(s.value)) && 'fchip--on']"
-                  @click="toggleSemana(s.value, $event)"
-                >{{ s.label }}</button>
-              </div>
-            </div>
-
-            <div class="fgroup fgroup--base">
-              <span class="flabel">Base</span>
-              <div class="fchips">
-                <button
-                  v-for="b in bases" :key="b"
-                  :class="['fchip', marcado(filters.base, b) && 'fchip--on']"
-                  @click="toggleBase(b, $event)"
-                >{{ b }}</button>
-              </div>
-            </div>
-
-            <div class="fgroup fgroup--gerencia">
-              <span class="flabel">Gerência</span>
-              <div class="fchips">
-                <button
-                  v-for="g in gerencias" :key="g"
-                  :class="['fchip', marcado(filters.gerencia, g) && 'fchip--on']"
-                  @click="toggleGerencia(g, $event)"
-                >{{ g }}</button>
-              </div>
-            </div>
-
-            <div class="fgroup fgroup--gerente">
-              <span class="flabel">Gerente</span>
-              <div class="fchips">
-                <button
-                  v-for="g in gerentes" :key="g"
-                  :class="['fchip', marcado(filters.gerente, g) && 'fchip--on']"
-                  @click="toggleGerente(g, $event)"
-                >{{ g }}</button>
-              </div>
-            </div>
-
-            <div class="fgroup fgroup--coord">
-              <span class="flabel">Coordenador</span>
-              <div class="fchips">
-                <button
-                  v-for="g in coordenadores" :key="g"
-                  :class="['fchip', marcado(filters.coordenador, g) && 'fchip--on']"
-                  @click="toggleCoordenador(g, $event)"
-                >{{ g }}</button>
-              </div>
-            </div>
-
-            <div class="fgroup fgroup--obs">
-              <span class="flabel">Observador</span>
-              <q-select
-                multiple :model-value="valores(filters.observador)" @update:model-value="(v: string[]) => filters.observador = juntar(v)" :display-value="rotulo(filters.observador)"
-                :options="semTodos(observadoresOpts)"
-                menu-anchor="bottom left" menu-self="top left" :menu-offset="[0, 4]"
-              outlined dense clearable class="filtro-select"
-              popup-content-class="banco-popup" :popup-content-style="{ maxHeight: '260px' }"
-            ><template #option="{ itemProps, opt, selected, toggleOption }"><q-item v-bind="itemProps"><q-item-section side><q-checkbox :model-value="selected" dense @update:model-value="toggleOption(opt)" /></q-item-section><q-item-section>{{ opt }}</q-item-section></q-item></template></q-select>
-            </div>
-
-            <div class="fgroup fgroup--equipe">
-              <span class="flabel">Equipe</span>
-              <q-select
-                multiple :model-value="valores(filters.equipe)" @update:model-value="(v: string[]) => filters.equipe = juntar(v)" :display-value="rotulo(filters.equipe)"
-                :options="semTodos(equipesOpts)"
-                menu-anchor="bottom left" menu-self="top left" :menu-offset="[0, 4]"
-              outlined dense clearable class="filtro-select"
-              popup-content-class="banco-popup" :popup-content-style="{ maxHeight: '260px' }"
-            ><template #option="{ itemProps, opt, selected, toggleOption }"><q-item v-bind="itemProps"><q-item-section side><q-checkbox :model-value="selected" dense @update:model-value="toggleOption(opt)" /></q-item-section><q-item-section>{{ opt }}</q-item-section></q-item></template></q-select>
-            </div>
-
-          </div>
-        </div>
-      </q-slide-transition>
-    </div>
-
-    </div><!-- /banco-sticky -->
 
     <!-- ── Tabela ──────────────────────────────────────────────────────────────── -->
     <div class="banco-table-wrap">
@@ -250,6 +302,7 @@ const meses = [
   { value: 11, label: "nov" }, { value: 12, label: "dez" },
 ];
 
+const anos     = [2024, 2025, 2026];
 const bases    = ["BCB", "BDC", "ITM", "PDS", "PDT", "STI"];
 const gerencias = ["ADM", "GERE", "GOMAN", "GSTC", "OFICINA", "SESMT", "SPOT"];
 
@@ -292,6 +345,19 @@ const filtrosAtivosCount = computed(() =>
   [filters.semana, filters.base, filters.gerencia, filters.gerente, filters.coordenador, filters.observador, filters.equipe]
     .filter(v => ativo(v)).length
 );
+
+const temFiltroAtivo = computed(() => filtrosAtivosCount.value > 0 || ativo(filters.mes));
+
+function limparFiltros() {
+  filters.mes = "Todos";
+  filters.semana = "Todos";
+  filters.base = "Todos";
+  filters.gerencia = "Todos";
+  filters.gerente = "Todos";
+  filters.coordenador = "Todos";
+  filters.observador = "Todos";
+  filters.equipe = "Todos";
+}
 
 // Clique escolhe só aquele valor; Ctrl+clique soma ou tira (ver multi-filtro)
 function toggleSemana (v: number, ev?: CliqueEv)  { filters.semana   = alternar(filters.semana, String(v), ev); }
@@ -522,15 +588,15 @@ function exportarExcel() {
 const larg = (px: number) => ({ style: `width:${px}px`, headerStyle: `width:${px}px` });
 
 const colunas = [
-  { name: "num",           label: "#",              field: "num",           align: "center" as const, sortable: false, ...larg(44)  },
-  { name: "mes",           label: "Mês",           field: "mes",           align: "center" as const, sortable: true,  ...larg(58)  },
-  { name: "dataFoto",      label: "Data da foto",   field: "dataFoto",      align: "center" as const, sortable: true,  ...larg(130),
+  { name: "num",           label: "#",              field: "num",           align: "center" as const, sortable: false, ...larg(40)  },
+  { name: "mes",           label: "Mês",           field: "mes",           align: "center" as const, sortable: true,  ...larg(52)  },
+  { name: "dataFoto",      label: "Data da foto",   field: "dataFoto",      align: "center" as const, sortable: true,  ...larg(140),
     sort: (_a: string, _b: string, ra: { dataFotoIso: string }, rb: { dataFotoIso: string }) => ra.dataFotoIso.localeCompare(rb.dataFotoIso) },
-  { name: "observador",    label: "Observador",     field: "observador",    align: "center" as const, sortable: true,  ...larg(120) },
-  { name: "equipe",        label: "Equipe",         field: "equipe",        align: "center" as const, sortable: true,  ...larg(120) },
-  { name: "base",          label: "Base",           field: "base",          align: "center" as const, sortable: true,  ...larg(64)  },
+  { name: "observador",    label: "Observador",     field: "observador",    align: "center" as const, sortable: true,  ...larg(105) },
+  { name: "equipe",        label: "Equipe",         field: "equipe",        align: "center" as const, sortable: true,  ...larg(110) },
+  { name: "base",          label: "Base",           field: "base",          align: "center" as const, sortable: true,  ...larg(56)  },
   { name: "gerencia",      label: "Gerência",       field: "gerencia",      align: "center" as const, sortable: true,  ...larg(130) },
-  { name: "categoria",     label: "Categoria",      field: "categoria",     align: "center" as const, sortable: true,  ...larg(160) },
+  { name: "categoria",     label: "Categoria",      field: "categoria",     align: "center" as const, sortable: true,  ...larg(140) },
   { name: "inconformidade",label: "Inconformidade", field: "inconformidade",align: "left" as const,   sortable: false },
   { name: "status",        label: "Status",         field: "resolvido",     align: "center" as const, sortable: true,  ...larg(130) },
 ];
@@ -544,30 +610,25 @@ $brand: #8B1C2E;
   min-height: 100vh;
 }
 
-// ── Faixa fixa (cabeçalho + filtros) ──────────────────────────────────────────
-.banco-sticky {
-  position: sticky;
-  top: var(--app-header-h);
-  z-index: 95;
-  box-shadow: 0 8px 14px -10px rgba(15, 23, 42, 0.35);
-}
-
 // ── Cabeçalho ─────────────────────────────────────────────────────────────────
 .banco-header {
   display: flex;
   align-items: center;
   gap: 1rem;
   background: #fff;
-  padding: 8px 24px;
-  border-bottom: 2px solid #eee;
+  padding: 12px 20px;
+  margin: 8px 24px 0;
+  border: 1px solid rgba(148, 163, 184, 0.22);
+  border-radius: 16px;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.05), 0 12px 28px -12px rgba(15, 23, 42, 0.18);
 
   &__info { flex: 1; min-width: 0; }
 
   &__title {
-    font-size: .95rem;
+    font-size: 15px;
     font-weight: 700;
-    color: $brand;
-    letter-spacing: .03em;
+    line-height: 1.3;
+    color: #1e293b;
   }
 
   &__datetime {
@@ -608,191 +669,17 @@ $brand: #8B1C2E;
   &__search { margin-left: auto; }
 }
 
-// ── Filtros ───────────────────────────────────────────────────────────────────
-.banco-filters {
-  background: #fff;
-  border-bottom: 1px solid #eee;
-  padding: 4px 24px 6px;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  // Aberto, o painel nunca passa da altura da tela: rola por dentro
-  max-height: calc(100vh - var(--app-header-h) - 70px);
-  overflow-y: auto;
-  // as colunas da grade de filtros seguem a largura do painel (com ou sem o menu lateral aberto)
-  container: banco / inline-size;
-}
-
-.filters-toggle {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  border: none;
-  background: none;
-  cursor: pointer;
-  padding: 4px 0;
-  margin-bottom: 4px;
-  font-size: .82rem;
-  font-weight: 700;
-  color: $brand;
-  text-transform: uppercase;
-  letter-spacing: .04em;
-
-  &:hover { opacity: .8; }
-
-  &__badge {
-    background: $brand;
-    color: #fff;
-    font-size: .68rem;
-    font-weight: 700;
-    border-radius: 999px;
-    padding: 1px 7px;
-    text-transform: none;
-    letter-spacing: normal;
-  }
-
-  &__chevron { margin-left: 2px; }
-}
-
-// ── Grade de filtros ─────────────────────────────────────────────────────────
-.filter-grid {
-  display: grid;
-  grid-template-columns: repeat(12, minmax(0, 1fr));
-  gap: 14px 24px;
-  align-items: start;
-  margin-top: 10px;
-  padding-bottom: 6px;
-}
-
-// estreito: um grupo por linha
-.fgroup {
-  grid-column: 1 / -1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-// médio: pares lado a lado
-@container banco (min-width: 640px) {
-  // Ano + Semana na mesma linha e o Mês (largo) logo abaixo; o resto segue a ordem normal
-  .fgroup--ano     { grid-column: span 3; order: 1; }
-  .fgroup--semana  { grid-column: span 9; order: 2; }
-  .fgroup--mes     { order: 3; }
-  .fgroup--base,
-  .fgroup--gerencia,
-  .fgroup--gerente,
-  .fgroup--coord,
-  .fgroup--obs,
-  .fgroup--equipe  { order: 4; }
-  .fgroup--base,
-  .fgroup--gerencia,
-  .fgroup--obs,
-  .fgroup--equipe  { grid-column: span 6; }
-}
-
-// largo: período numa linha, escopo na seguinte, hierarquia e buscas na última
-@container banco (min-width: 1000px) {
-  .fgroup { order: 0; }
-  .fgroup--ano     { grid-column: span 2; }
-  .fgroup--mes     { grid-column: span 6; }
-  .fgroup--semana  { grid-column: span 4; }
-  .fgroup--base    { grid-column: span 4; }
-  .fgroup--gerencia{ grid-column: span 4; }
-  .fgroup--gerente { grid-column: span 4; }
-  .fgroup--coord   { grid-column: span 8; }
-  .fgroup--obs     { grid-column: span 2; }
-  .fgroup--equipe  { grid-column: span 2; }
-}
-
-// Seletores no mesmo porte das pílulas (28px), como no Histórico ICIT
-.filtro-select {
-  width: 100%;
-  :deep(.q-field__control) {
-    height: 28px; min-height: 28px; border-radius: 999px; padding: 0 10px; background: #f1f5f9;
-  }
-  :deep(.q-field__control::before) { border: 1.5px solid #e2e8f0; border-radius: 999px; }
-  :deep(.q-field__control:hover::before) { border-color: $brand; }
-  :deep(.q-field--focused .q-field__control::after) { border-color: $brand; border-radius: 999px; }
-  :deep(.q-field__control-container) { padding-top: 0 !important; }
-  :deep(.q-field__native) {
-    font-size: 11px; font-weight: 500; color: #475569;
-    min-height: unset; height: 28px; line-height: 28px; padding: 0; align-self: center;
-  }
-  :deep(.q-field__append) { height: 28px; align-self: center; }
-  :deep(.q-field__append .q-icon) { font-size: 16px; color: var(--poc-muted); }
-}
-
-.flabel {
-  font-size: 10px;
-  font-weight: 700;
-  color: var(--poc-muted);
-  text-transform: uppercase;
-  letter-spacing: .8px;
-  line-height: 1;
-}
-
-.fchips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
-}
-
-// Mesmo visual das pílulas de filtro do Histórico ICIT
-.fchip {
-  display: inline-flex;
-  align-items: center;
-  height: 28px;
-  padding: 0 10px;
-  border-radius: 999px;
-  border: 1.5px solid #e2e8f0;
-  background: #f1f5f9;
-  font-size: 11px;
-  font-weight: 500;
-  color: #475569;
-  cursor: pointer;
-  outline: none;
-  transition: background .15s, color .15s, border-color .15s, transform .1s;
-  white-space: nowrap;
-
-  &:hover:not(.fchip--on) { border-color: $brand; color: $brand; background: rgba($brand, .05); }
-  &:active { transform: scale(.96); }
-  &:focus-visible { outline: 2px solid $brand; outline-offset: 1px; }
-
-  &--on {
-    background: $brand;
-    border-color: $brand;
-    color: #fff;
-    font-weight: 600;
-    box-shadow: 0 2px 6px rgba($brand, .3);
-  }
-}
-
-.ano-box {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  height: 28px;
-  padding: 0 14px;
-  background: #1e293b;
-  color: #fff;
-  font-size: 12px;
-  font-weight: 700;
-  border: 1.5px solid #334155;
-  border-radius: 999px;
-  min-width: 72px;
-  text-align: center;
-}
-
 // ── Tabela ─────────────────────────────────────────────────────────────────────
 .banco-table-wrap {
   padding: 16px 24px;
 }
 
 .banco-table {
-  border-radius: 8px;
-  border: 1px solid #e0e0e0;
+  border-radius: 16px;
+  border: 1px solid rgba(148, 163, 184, 0.22);
   background: #fff;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.05), 0 12px 28px -12px rgba(15, 23, 42, 0.18);
+  overflow: hidden;
 
   :deep(th) {
     font-weight: 700;
@@ -809,8 +696,9 @@ $brand: #8B1C2E;
   :deep(table) { table-layout: fixed; width: 100%; min-width: 1100px; }
   :deep(th), :deep(td) {
     padding: 6px 10px;
+    font-size: 13px;
     white-space: normal;
-    overflow-wrap: anywhere;
+    overflow-wrap: break-word;
   }
 }
 
@@ -935,53 +823,30 @@ $brand: #8B1C2E;
   }
 }
 
-:global(.banco-popup .q-item) { font-size: 12px; min-height: 30px; padding: 2px 12px; }
-:global(.banco-popup .q-item__section--side) { padding-right: 10px; }
-:global(.banco-popup .q-item--active) { color: $brand !important; }
-
 // ── Dark mode ──────────────────────────────────────────────────────────────────
 .body--dark {
-  .banco-nc { background: #0f172a; }
+  .banco-nc { background: #090b10; }
 
   .banco-header {
-    background: #1e293b;
-    border-bottom-color: #334155;
+    background: #11141b;
+    border-color: rgba(148, 163, 184, 0.14);
+    &__title { color: #f1f5f9; }
     &__datetime, &__label { color: var(--poc-muted); }
-  }
-
-  .banco-filters { background: #1e293b; border-bottom-color: #334155; }
-  .flabel { color: var(--poc-muted); }
-
-  .fchip {
-    background: #1e293b;
-    border-color: #334155;
-    color: var(--poc-muted);
-    &:hover:not(.fchip--on) { border-color: $brand; color: #fca5a5; background: rgba($brand, .1); }
-    &--on { background: $brand; border-color: $brand; color: #fff; }
-  }
-
-  .filtro-select {
-    :deep(.q-field__control) { background: #1e293b; }
-    :deep(.q-field__control::before) { border-color: #334155; }
-    :deep(.q-field__control:hover::before) { border-color: $brand; }
-    :deep(.q-field--focused .q-field__control::after) { border-color: $brand; }
-    :deep(.q-field__native) { color: var(--poc-muted); }
-    :deep(.q-field__append .q-icon) { color: #475569; }
   }
 
   .banco-table-wrap { }
 
   .banco-table {
-    background: #1e293b;
-    border-color: #334155;
+    background: #11141b;
+    border-color: #232a38;
 
-    :deep(th) { background: #0f172a; color: #e2e8f0; border-bottom-color: #334155; }
+    :deep(th) { background: #090b10; color: #e2e8f0; border-bottom-color: #232a38; }
     :deep(td) { color: #e2e8f0; }
-    :deep(tr:nth-child(even) td) { background: #24334a; }
-    :deep(tr td) { border-bottom-color: #334155; }
+    :deep(tr:nth-child(even) td) { background: #171b25; }
+    :deep(tr td) { border-bottom-color: #232a38; }
   }
 
-  .nc-foto-thumb { border-color: #334155; }
+  .nc-foto-thumb { border-color: #232a38; }
 
   .atribuido-label {
     background: #1e3a5f;
