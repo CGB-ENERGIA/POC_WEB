@@ -321,7 +321,7 @@ import { CanvasRenderer } from "echarts/renderers";
 import { BarChart, TreemapChart } from "echarts/charts";
 import { TooltipComponent, GridComponent, DataZoomComponent } from "echarts/components";
 import VChart from "vue-echarts";
-import { chartInk } from "@/lib/chart-ink";
+import { chartInk, rotuloValor, rotuloEixo } from "@/lib/chart-ink";
 import { useChecklistData, fmtN } from "@/composables/useChecklistData";
 import { semanaDaSub, dataDaFoto } from "@/lib/dashboard";
 import { useHierarquiaEquipe, chaveEquipe } from "@/composables/useHierarquiaEquipe";
@@ -801,7 +801,7 @@ const chartRankingEq = computed(() => {
       data: data.map(r => r.name),
       axisLine: { show: false }, axisTick: { show: false },
       splitLine: { show: false },
-      axisLabel: { color: chartInk.axis, fontSize: 10 },
+      axisLabel: rotuloEixo(),
     },
     dataZoom: [
       {
@@ -837,11 +837,7 @@ const chartRankingEq = computed(() => {
       })),
       barMaxWidth: 20,
       emphasis: { itemStyle: { opacity: .8 } },
-      label: {
-        opacity: 1, // o número não esmaece com a barra (ficaria cinza no fundo branco)
-        show: true, position: "right" as const,
-        fontSize: 11, fontWeight: "bold" as const, color: "#8B1C2B",
-      },
+      label: rotuloValor({ position: "right" as const }),
     }],
   };
 });

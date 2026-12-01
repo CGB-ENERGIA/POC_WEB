@@ -378,7 +378,7 @@ import { CanvasRenderer } from "echarts/renderers";
 import { BarChart, PieChart } from "echarts/charts";
 import { GridComponent, TooltipComponent, LegendComponent } from "echarts/components";
 import VChart from "vue-echarts";
-import { chartInk } from "@/lib/chart-ink";
+import { chartInk, rotuloValor, rotuloEixo } from "@/lib/chart-ink";
 import { useChecklistData, fmtN } from "@/composables/useChecklistData";
 import { filterByGerencia, filterByGerente, semanaDaSub, indexEmployees, matchSubmissionToEmployee, filterByCoordenador } from "@/lib/dashboard";
 import { lerTipoPoc, salvarTipoPoc } from "@/lib/tipo-poc";
@@ -872,7 +872,7 @@ const chartEquipes = computed(() => {
     yAxis: {
       type: "category" as const, inverse: true,
       axisLine: { show: false }, axisTick: { show: false },
-      axisLabel: { color: chartInk.axis, fontSize: 9.5, width: larguraRotulo(wFuncao.value, 88, 200, 0.4), overflow: "truncate" as const },
+      axisLabel: rotuloEixo({ width: larguraRotulo(wFuncao.value, 88, 200, 0.4), overflow: "truncate" as const }),
       data: top.map(([nome]) => nome),
     },
     series: [{
@@ -884,7 +884,7 @@ const chartEquipes = computed(() => {
         itemStyle: { color: G.green, opacity: !selected || selected === nome ? 1 : 0.22, borderRadius: [0, 4, 4, 0] },
       })),
       barMaxWidth: 16,
-      label: { opacity: 1, show: true, position: "right" as const, fontSize: 10, fontWeight: "bold" as const, color: G.green },
+      label: rotuloValor({ position: "right" as const }),
     }],
   };
 });
@@ -951,7 +951,7 @@ const chartIncCat = computed(() => {
     yAxis: {
       type: "category" as const, inverse: true,
       axisLine: { show: false }, axisTick: { show: false },
-      axisLabel: { color: chartInk.axis, fontSize: 9.5, width: larguraRotulo(wIncCat.value, 88, 200, 0.4), overflow: "truncate" as const },
+      axisLabel: rotuloEixo({ width: larguraRotulo(wIncCat.value, 88, 200, 0.4), overflow: "truncate" as const }),
       data: cats.map(([c]) => c),
     },
     series: [{
@@ -963,7 +963,7 @@ const chartIncCat = computed(() => {
         itemStyle: { color: G.brand, opacity: !selected || selected === cat ? 1 : 0.22, borderRadius: [0, 4, 4, 0] },
       })),
       barMaxWidth: 16,
-      label: { opacity: 1, show: true, position: "right" as const, fontSize: 10, fontWeight: "bold" as const, color: G.brand },
+      label: rotuloValor({ position: "right" as const }),
     }],
   };
 });

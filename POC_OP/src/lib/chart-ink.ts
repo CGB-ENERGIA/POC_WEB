@@ -76,3 +76,49 @@ export function withAlpha(cor: string, a: number): string {
   if (rgba) return `rgba(${rgba[1]},${rgba[2]},${rgba[3]},${(Number(rgba[4]) * a).toFixed(3)})`;
   return cor;
 }
+
+/**
+ * Estilo ÚNICO de rótulo para todos os gráficos.
+ * - rotuloValor: número/percentual na ponta da barra ou sobre o ponto (11px, negrito, cor neutra, sem caixa nem contorno).
+ * - rotuloEixo: nome da categoria / mês no eixo (11px, peso médio, cor neutra).
+ * Use `extra` só para posição, formatter, largura/truncamento ou a cor de alerta (abaixo da meta).
+ */
+export const FONTE_ROTULO = 11;
+
+export function rotuloValor(extra: Record<string, unknown> = {}) {
+  return {
+    show: true,
+    fontSize: FONTE_ROTULO,
+    fontWeight: "bold" as const,
+    color: chartInk.axis,
+    backgroundColor: "transparent",
+    padding: 0,
+    textBorderWidth: 0,
+    opacity: 1, // o número não esmaece junto com a barra
+    ...extra,
+  };
+}
+
+export function rotuloEixo(extra: Record<string, unknown> = {}) {
+  return {
+    fontSize: FONTE_ROTULO,
+    fontWeight: 500 as const,
+    color: chartInk.axis,
+    ...extra,
+  };
+}
+
+const CONECTORES = new Set(["E", "DE", "DO", "DA", "DOS", "DAS", "EM", "NO", "NA", "COM", "PARA", "POR"]);
+
+/**
+ * Nome de categoria legível: o banco mistura "PROCEDIMENTO" e "Estruturas e Instalações Prediais".
+ * Palavras todas em maiúsculas viram "Procedimento"; siglas curtas (EPI, EPC, APR) e textos já em caixa mista ficam como estão.
+ * Só para exibição: os dados e os filtros continuam com o nome original.
+ */
+export function nomeCategoria(txt: string): string {
+  return String(txt ?? "").replace(/[A-ZÀ-ÖØ-Ý]+(?=[,.;:)]?(?:\s|$))/g, (w) => {
+    if (CONECTORES.has(w)) return w.toLowerCase();
+    if (w.length <= 3) return w;
+    return w.charAt(0) + w.slice(1).toLowerCase();
+  });
+}

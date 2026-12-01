@@ -322,7 +322,7 @@ import {
   DataZoomComponent
 } from "echarts/components";
 import VChart from "vue-echarts";
-import { chartInk } from "@/lib/chart-ink";
+import { chartInk, rotuloValor, rotuloEixo } from "@/lib/chart-ink";
 import { useChecklistData, fmtN } from "@/composables/useChecklistData";
 import { faixaDaSemana } from "@/lib/semanas";
 import { filterByGerencia, filterByGerente, semanaDaSub, filterObserverRoster, uniqueChartLabels, tallyObserverRecords, normMatricula, indexEmployees, matchSubmissionToEmployee, filterByCoordenador } from "@/lib/dashboard";
@@ -1153,7 +1153,7 @@ const chartRanking = computed(() => {
       type: "category" as const,
       data: names,
       axisLine: { show: false }, axisTick: { show: false }, splitLine: { show: false },
-      axisLabel: { color: chartInk.axis, fontSize: 11 }
+      axisLabel: rotuloEixo()
     },
     series: [{
       type: "bar" as const,
@@ -1168,7 +1168,7 @@ const chartRanking = computed(() => {
       })),
       barMaxWidth: 22,
       emphasis: { itemStyle: { shadowBlur: 8, shadowColor: "rgba(0,0,0,.15)" } },
-      label: { opacity: 1, show: true, position: "right" as const, fontSize: 12, fontWeight: "bold" as const, color: chartInk.axis }
+      label: rotuloValor({ position: "right" as const })
     }]
   };
 });

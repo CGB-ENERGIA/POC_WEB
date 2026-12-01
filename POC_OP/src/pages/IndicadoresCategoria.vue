@@ -202,7 +202,7 @@ import {
   LegendComponent,
 } from "echarts/components";
 import VChart from "vue-echarts";
-import { chartInk } from "@/lib/chart-ink";
+import { chartInk, rotuloValor, rotuloEixo } from "@/lib/chart-ink";
 import { useChecklistData } from "@/composables/useChecklistData";
 import { fetchRespostasPorCategoria, type CatAgg } from "@/lib/dashboard";
 import { useHierarquiaEquipe, chaveEquipe } from "@/composables/useHierarquiaEquipe";
@@ -476,7 +476,7 @@ function makeCatChart(dados: { conf: number[]; inc: number[] } | undefined, catK
       data: months,
       axisLine: { lineStyle: { color: chartInk.split } },
       axisTick: { show: false },
-      axisLabel: { color: chartInk.muted, fontSize: 10 },
+      axisLabel: rotuloEixo(),
     },
     yAxis: {
       type: "value" as const,
@@ -495,18 +495,10 @@ function makeCatChart(dados: { conf: number[]; inc: number[] } | undefined, catK
         itemStyle: { shadowBlur: 10, shadowColor: "rgba(139,28,43,.35)" },
       },
       itemStyle: { color: G.brand, borderRadius: [4, 4, 0, 0] },
-      label: {
-        opacity: 1, // o número não esmaece com a barra (ficaria cinza no fundo branco)
-        show: true,
+      label: rotuloValor({
         position: "top" as const,
-        color: chartInk.axis,
-        fontSize: 11,
-        fontWeight: "bold" as const,
-        backgroundColor: chartInk.halo,
-        padding: [2, 6],
-        borderRadius: 4,
         formatter: (p: { value: number }) => `${p.value}`,
-      },
+      }),
       data: data.inc.map((v, i) => ({
         value: v,
         itemStyle: {

@@ -267,7 +267,7 @@ import {
   DataZoomComponent
 } from "echarts/components";
 import VChart from "vue-echarts";
-import { chartInk, withAlpha } from "@/lib/chart-ink";
+import { chartInk, withAlpha, rotuloValor, rotuloEixo } from "@/lib/chart-ink";
 import { useChecklistData, fmtN, fmtPct } from "@/composables/useChecklistData";
 import {
   fetchNaoConformesPorMes, semanaDaSub, foldName, fetchHierarquiaEquipes, hierarquiaDaEquipe,
@@ -717,8 +717,8 @@ function hBar(
       axisTick: { show: false },
       splitLine: { show: false },
       axisLabel: larguraPx
-        ? { color: chartInk.axis, fontSize: 11, width: larguraPx, overflow: "truncate" as const }
-        : { color: chartInk.axis, fontSize: 11 },
+        ? rotuloEixo({ width: larguraPx, overflow: "truncate" as const })
+        : rotuloEixo(),
     },
     series: [{
       type: "bar" as const,
@@ -734,14 +734,10 @@ function hBar(
       })),
       barMaxWidth: 26,
       emphasis: { itemStyle: { opacity: 0.85 } },
-      label: {
-        show: true,
+      label: rotuloValor({
         position: "right" as const,
-        fontSize: 11,
-        fontWeight: "bold" as const,
-        color,
         formatter: (p: { value: number }) => String(p.value),
-      },
+      }),
     }],
   };
 }
@@ -823,7 +819,7 @@ const chartTendenciaMensal = computed(() => {
       data: mesLabels,
       axisLine: { lineStyle: { color: chartInk.split } },
       axisTick: { show: false },
-      axisLabel: { color: chartInk.muted, fontSize: 11 },
+      axisLabel: rotuloEixo(),
     },
     yAxis: {
       type: "value" as const,
@@ -851,14 +847,10 @@ const chartTendenciaMensal = computed(() => {
       symbolSize: 7,
       lineStyle: { color: P.inconf, width: 3 },
       itemStyle: { color: P.inconf, borderColor: chartInk.halo, borderWidth: 2 },
-      label: {
-        show: true,
+      label: rotuloValor({
         position: "top" as const,
-        fontSize: 11,
-        fontWeight: "bold" as const,
-        color: chartInk.axis,
         formatter: (p: { value: number }) => (p.value ? String(p.value) : ""),
-      },
+      }),
       areaStyle: {
         color: {
           type: "linear" as const, x: 0, y: 0, x2: 0, y2: 1,
@@ -938,7 +930,7 @@ const chartRanking = computed(() => {
       axisLine: { show: false },
       axisTick: { show: false },
       splitLine: { show: false },
-      axisLabel: { color: chartInk.axis, fontSize: 11, width: larguraRotulo(wRanking.value, 120, 400, 0.52), overflow: "truncate" as const },
+      axisLabel: rotuloEixo({ width: larguraRotulo(wRanking.value, 120, 400, 0.52), overflow: "truncate" as const }),
     },
     series: [{
       type: "bar" as const,
@@ -957,13 +949,7 @@ const chartRanking = computed(() => {
       })),
       barMaxWidth: 24,
       emphasis: { itemStyle: { opacity: 0.8 } },
-      label: {
-        show: true,
-        position: "right" as const,
-        fontSize: 12,
-        fontWeight: "bold" as const,
-        color: P.inconf,
-      },
+      label: rotuloValor({ position: "right" as const }),
     }],
   };
 });

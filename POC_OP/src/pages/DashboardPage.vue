@@ -181,7 +181,7 @@
 </template>
 
 <script setup lang="ts">
-import { chartInk } from "@/lib/chart-ink";
+import { chartInk, rotuloValor, rotuloEixo } from "@/lib/chart-ink";
 import { useLarguraGrafico, larguraRotulo } from "@/composables/useLarguraGrafico";
 const observChart = ref<unknown>(null);
 const wObserv = useLarguraGrafico(observChart);
@@ -370,11 +370,11 @@ const lineOption = computed(() => {
       data: mesLabels,
       axisLine: { lineStyle: { color: axisLn } },
       axisTick: { show: false },
-      axisLabel: { color: lblColor, fontSize: 11 },
+      axisLabel: rotuloEixo(),
     },
     yAxis: {
       type: "value",
-      axisLabel: { color: lblColor, fontSize: 11 },
+      axisLabel: rotuloEixo(),
       splitLine: { lineStyle: { color: splitLn, type: "dashed" as const } },
       axisLine: { show: false },
       axisTick: { show: false },
@@ -389,14 +389,7 @@ const lineOption = computed(() => {
         symbolSize: 9,
         lineStyle: { color: BRAND, width: 3 },
         itemStyle: { color: BRAND, borderColor: dotBdr, borderWidth: 2.5 },
-        label: {
-          show: true,
-          position: "top" as const,
-          distance: 8,
-          color: lblColor,
-          fontSize: 11,
-          fontWeight: "bold" as const,
-        },
+        label: rotuloValor({ position: "top" as const, distance: 8 }),
         areaStyle: {
           color: {
             type: "linear" as const,
@@ -453,14 +446,7 @@ const donutOption = computed(() => {
         type: "pie",
         radius: ["42%", "72%"],
         center: ["38%", "50%"],
-        label: {
-          show: entries.length > 0,
-          position: "outside" as const,
-          formatter: "{c}",
-          color: chartInk.muted,
-          fontSize: 11,
-          fontWeight: "bold" as const,
-        },
+        label: rotuloValor({ show: entries.length > 0, position: "outside" as const, formatter: "{c}" }),
         labelLine: { show: entries.length > 0, length: 8, length2: 6 },
         emphasis: { scale: true, scaleSize: 5 },
         data: entries.length
@@ -485,7 +471,7 @@ const observBarOption = computed(() => {
     xAxis: {
       type: "value",
       max: 100,
-      axisLabel: { formatter: "{value}%", color: chartInk.axis, fontSize: 10 },
+      axisLabel: rotuloEixo({ formatter: "{value}%" }),
       splitLine: { lineStyle: { color: chartInk.split, type: "dashed" as const } },
       axisLine: { show: false },
       axisTick: { show: false },
@@ -493,7 +479,7 @@ const observBarOption = computed(() => {
     yAxis: {
       type: "category",
       data: top.map(o => o.nome.split(" ").slice(0, 2).join(" ")),
-      axisLabel: { color: chartInk.muted, fontSize: 10, width: larguraRotulo(wObserv.value, 100, 220, 0.3), overflow: "truncate" as const },
+      axisLabel: rotuloEixo({ width: larguraRotulo(wObserv.value, 100, 220, 0.3), overflow: "truncate" as const }),
       axisTick: { show: false },
       axisLine: { show: false },
     },
@@ -502,13 +488,7 @@ const observBarOption = computed(() => {
         type: "bar",
         data: top.map(o => o.pct),
         barMaxWidth: 16,
-        label: {
-          show: true,
-          position: "right" as const,
-          formatter: (p: any) => `${p.value}%`,
-          fontSize: 10,
-          color: chartInk.muted,
-        },
+        label: rotuloValor({ position: "right" as const, formatter: (p: any) => `${p.value}%` }),
         itemStyle: {
           color: (p: any) => {
             const v = p.value as number
@@ -541,7 +521,7 @@ const catBarOption = computed(() => {
     grid: { top: 8, right: 48, bottom: 8, left: 128 },
     xAxis: {
       type: "value",
-      axisLabel: { color: chartInk.axis, fontSize: 10 },
+      axisLabel: rotuloEixo(),
       splitLine: { lineStyle: { color: chartInk.split, type: "dashed" as const } },
       axisLine: { show: false },
       axisTick: { show: false },
@@ -549,7 +529,7 @@ const catBarOption = computed(() => {
     yAxis: {
       type: "category",
       data: cats.map(c => c.categoria),
-      axisLabel: { color: chartInk.muted, fontSize: 10 },
+      axisLabel: rotuloEixo(),
       axisTick: { show: false },
       axisLine: { show: false },
     },
@@ -558,12 +538,7 @@ const catBarOption = computed(() => {
         type: "bar",
         data: cats.map(c => c.total),
         barMaxWidth: 16,
-        label: {
-          show: true,
-          position: "right" as const,
-          fontSize: 10,
-          color: chartInk.muted,
-        },
+        label: rotuloValor({ position: "right" as const }),
         itemStyle: {
           color: BRAND,
           borderRadius: [0, 4, 4, 0],

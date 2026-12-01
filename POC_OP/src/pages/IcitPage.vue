@@ -300,7 +300,7 @@ import {
   DataZoomComponent
 } from "echarts/components";
 import VChart from "vue-echarts";
-import { chartInk, withAlpha } from "@/lib/chart-ink";
+import { chartInk, withAlpha, rotuloValor, rotuloEixo, nomeCategoria } from "@/lib/chart-ink";
 import { useChecklistData, fmtPct, fmtN } from "@/composables/useChecklistData";
 import { ocorrenciasTz } from "@/lib/tolerancia-zero";
 import { rotuloSemana } from "@/lib/semanas";
@@ -756,13 +756,14 @@ function hBar(
     yAxis: {
       type: "category" as const, data: rows.map((r) => r.name),
       axisLine: { show: false }, axisTick: { show: false },
-      splitLine: { show: false }, axisLabel: { color: chartInk.axis, fontSize: 11 },
+      splitLine: { show: false }, axisLabel: rotuloEixo(),
     },
     series: [{
       type: "bar" as const,
       cursor: "pointer",
       data: rows.map((r) => ({
         value: r.value,
+        label: suffix === "%" && r.value < ICIT_META ? { color: P.abaixo } : undefined,
         itemStyle: {
           color: suffix === "%" && r.value < ICIT_META ? P.abaixo : color,
           opacity: !ativo(selected) || marcado(selected, r.name) ? 1 : 0.22,
@@ -773,12 +774,10 @@ function hBar(
       })),
       barMaxWidth: 28,
       emphasis: { itemStyle: { opacity: 0.85 } },
-      label: {
-        show: true, position: "right" as const,
-        fontSize: 11, fontWeight: "bold" as const,
-        color,
+      label: rotuloValor({
+        position: "right" as const,
         formatter: (p: { value: number }) => `${p.value}${suffix}`,
-      },
+      }),
     }],
   };
 }
@@ -829,7 +828,7 @@ const chartMes = computed(() => {
       data: meses.map((m) => m.label),
       axisLine: { lineStyle: { color: chartInk.split } },
       axisTick: { show: false },
-      axisLabel: { color: chartInk.muted, fontSize: 11, interval: 0 },
+      axisLabel: rotuloEixo({ interval: 0 }),
     },
     yAxis: {
       type: "value" as const,
@@ -863,14 +862,10 @@ const chartMes = computed(() => {
       symbolSize: 7,
       lineStyle: { color: cor, width: 3 },
       itemStyle: { color: cor, borderColor: chartInk.halo, borderWidth: 2 },
-      label: {
-        show: true,
+      label: rotuloValor({
         position: "top" as const,
-        fontSize: 11,
-        fontWeight: "bold" as const,
-        color: chartInk.axis,
         formatter: (p: { value: number | null }) => (p.value ? `${p.value}%` : ""),
-      },
+      }),
       areaStyle: {
         color: {
           type: "linear" as const, x: 0, y: 0, x2: 0, y2: 1,
@@ -909,7 +904,7 @@ const chartBase = computed(() => {
       type: "category" as const,
       data: rows.map((r) => r.name),
       axisLine: { show: false }, axisTick: { show: false },
-      axisLabel: { color: P.inconf, fontWeight: "bold" as const, fontSize: 11 },
+      axisLabel: rotuloEixo(),
     },
     yAxis: { type: "value" as const, show: false, splitLine: { show: false }, min: 0, max: 100 },
     series: [{
@@ -918,6 +913,7 @@ const chartBase = computed(() => {
       barMaxWidth: 40,
       data: rows.map((r) => ({
         value: r.value,
+        label: r.value < ICIT_META ? { color: P.abaixo } : undefined,
         itemStyle: {
           color: r.value >= ICIT_META ? P.conf : P.abaixo,
           opacity: !ativo(selected) || marcado(selected, r.name) ? 1 : 0.22,
@@ -925,12 +921,10 @@ const chartBase = computed(() => {
         },
       })),
       emphasis: { itemStyle: { opacity: 0.85 } },
-      label: {
-        show: true, position: "top" as const,
-        fontSize: 11, fontWeight: "bold" as const, color: chartInk.axis,
-        backgroundColor: "rgba(148,163,184,.22)", borderRadius: 4, padding: [2, 6],
+      label: rotuloValor({
+        position: "top" as const,
         formatter: (p: { value: number }) => `${p.value}%`,
-      },
+      }),
     }],
   };
 });
@@ -971,7 +965,7 @@ const chartCategoria = computed(() => {
     yAxis: {
       type: "category" as const, data: rows.map((e) => e.cat),
       axisLine: { show: false }, axisTick: { show: false },
-      splitLine: { show: false }, axisLabel: { color: chartInk.axis, fontSize: 11 },
+      splitLine: { show: false }, axisLabel: rotuloEixo({ formatter: (v: string) => nomeCategoria(v) }),
     },
     series: [{
       type: "bar" as const,
@@ -986,12 +980,10 @@ const chartCategoria = computed(() => {
       })),
       barMaxWidth: 28,
       emphasis: { itemStyle: { opacity: 0.8 } },
-      label: {
-        opacity: 1, // o número não esmaece com a barra (ficaria cinza no fundo branco)
-        show: true, position: "right" as const,
-        fontSize: 12, fontWeight: "bold" as const,
+      label: rotuloValor({
+        position: "right" as const,
         formatter: (p: { value: number }) => `${p.value}`,
-      },
+      }),
     }],
   };
 });
@@ -1025,7 +1017,7 @@ const chartTolerancia = computed(() => {
     yAxis: {
       type: "category" as const, data: rows.map((r) => r.pergunta),
       axisLine: { show: false }, axisTick: { show: false }, splitLine: { show: false },
-      axisLabel: { color: chartInk.axis, fontSize: 10, width: larguraRotulo(wEquipe.value, 120, 380, 0.42), overflow: "truncate" as const },
+      axisLabel: rotuloEixo({ width: larguraRotulo(wEquipe.value, 120, 380, 0.42), overflow: "truncate" as const }),
     },
     dataZoom: [{
       type: "inside" as const,
@@ -1039,12 +1031,10 @@ const chartTolerancia = computed(() => {
       type: "bar" as const,
       data: rows.map((r) => ({ value: r.nc, itemStyle: { color: P.inconf, borderRadius: [0, 6, 6, 0] } })),
       barMaxWidth: 22,
-      label: {
-        show: true, position: "right" as const,
-        fontSize: 11, fontWeight: "bold" as const, color: chartInk.axis,
-        backgroundColor: "rgba(148,163,184,.22)", borderRadius: 4, padding: [2, 6],
+      label: rotuloValor({
+        position: "right" as const,
         formatter: (p: { value: number }) => `${p.value}`,
-      },
+      }),
     }],
   };
 });
@@ -1076,13 +1066,14 @@ const chartEquipe = computed(() => {
       type: "category" as const,
       data: data.map((e) => e.equipe),
       axisLine: { show: false }, axisTick: { show: false },
-      splitLine: { show: false }, axisLabel: { color: chartInk.axis, fontSize: 10 },
+      splitLine: { show: false }, axisLabel: rotuloEixo(),
     },
     series: [{
       type: "bar" as const,
       cursor: "pointer",
       data: data.map((e) => ({
         value: e.value,
+        label: e.value < ICIT_META ? { color: P.abaixo } : undefined,
         itemStyle: {
           color: e.value >= ICIT_META ? P.conf : P.abaixo,
           opacity: !viz.equipe || viz.equipe === e.equipe ? 1 : 0.22,
@@ -1091,12 +1082,10 @@ const chartEquipe = computed(() => {
       })),
       barMaxWidth: 18,
       emphasis: { itemStyle: { opacity: 0.8 } },
-      label: {
-        opacity: 1, // o número não esmaece com a barra (ficaria cinza no fundo branco)
-        show: true, position: "right" as const,
-        fontSize: 10, fontWeight: "bold" as const,
+      label: rotuloValor({
+        position: "right" as const,
         formatter: (p: { value: number }) => `${p.value}%`,
-      },
+      }),
     }],
   };
 });
