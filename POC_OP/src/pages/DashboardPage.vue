@@ -102,7 +102,7 @@
                 <div class="dash-card__sub">Distribuição de obs.</div>
               </div>
             </div>
-            <v-chart :option="donutOption" autoresize style="height: 250px" />
+            <v-chart :option="donutOption" autoresize style="height: 280px" />
           </div>
         </div>
 

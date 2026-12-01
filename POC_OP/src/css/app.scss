@@ -133,7 +133,8 @@ body.body--dark {
 // dos fundos também fica alinhada entre cards da mesma linha. Não entra em loop porque a base vem da altura declarada,
 // não do tamanho do canvas. (Gráficos .chart-fill, sem altura declarada, usam flex-basis 0 mais acima.)
 .chart-card > .q-card__section:last-child > x-vue-echarts:not(.chart-fill),
-.cat-card > .q-card__section:last-child > x-vue-echarts:not(.chart-fill) {
+.cat-card > .q-card__section:last-child > x-vue-echarts:not(.chart-fill),
+.dash-card > x-vue-echarts:not(.chart-fill) {
   flex: 1 1 auto;
 }
 
