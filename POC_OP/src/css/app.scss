@@ -779,7 +779,8 @@ body.body--dark {
 body.body--dark { --focus-ring: #fda4af; }
 .filter-bar { --focus-ring: #fda4af; }
 
-:is(button, a, [role="button"], [tabindex]:not([tabindex="-1"]), summary, input, select, textarea):focus-visible,
+// Campos do Quasar (q-input/q-select) já sinalizam o foco no próprio controle: sem o anel por cima, que virava um quadro vermelho
+:is(button, a, [role="button"], [tabindex]:not([tabindex="-1"]), summary, input, select, textarea):not(.q-field__native, .q-field__input):focus-visible,
 .pill:focus-visible,
 .filter-fab:focus-visible,
 .kpi-card--click:focus-visible,
@@ -788,7 +789,7 @@ body.body--dark { --focus-ring: #fda4af; }
   outline-offset: 2px !important;
   border-radius: inherit;
 }
-.q-field--focused .q-field__control { outline: 2px solid var(--focus-ring); outline-offset: 1px; }
+.q-field__native:focus-visible, .q-field__input:focus-visible { outline: none !important; }
 
 // Texto só para leitor de tela
 .sr-only {
