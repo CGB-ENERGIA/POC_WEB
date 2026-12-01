@@ -386,6 +386,7 @@ import {
 } from "echarts/components";
 import VChart from "vue-echarts";
 import { chartInk } from "@/lib/chart-ink";
+import { tipRealizadoMeta } from "@/lib/tip-meta";
 import { useChecklistData, fmtN } from "@/composables/useChecklistData";
 import { partesLocais } from "@/lib/semanas";
 import { filterByGerencia, filterByGerente, semanaDaSub, filterObserverRoster, uniqueChartLabels, tallyObserverRecords, normMatricula, indexEmployees, matchSubmissionToEmployee, filterByCoordenador, fetchMetasSemanais, foldName, dataReferencia, type MetaSemanalRow } from "@/lib/dashboard";
@@ -1259,14 +1260,12 @@ const barObservadores = computed(() => {
         if (!first) return "";
         const r = rows[Math.floor(first.seriesIndex / 3) * (multi ? porLinha : rows.length) + first.dataIndex];
         if (!r) return "";
-        const ok = r.realizado >= r.meta;
-        const falta = Math.max(0, r.meta - r.realizado);
-        return tipHtml(r.nome, [
-          { label: "Função", value: r.funcao },
-          { label: "Realizado", value: r.realizado > r.contado ? `${r.realizado} (conta ${r.contado})` : String(r.realizado), color: ok ? okColor : missColor },
-          { label: "Meta da semana", value: String(r.meta), color: metaTick },
-          { label: "Situação", value: ok ? "Meta atingida" : `Faltam ${falta}`, color: ok ? okColor : missColor },
-        ], "Clique para filtrar este observador");
+        return tipRealizadoMeta({
+          nome: r.nome, funcao: r.funcao, realizado: r.realizado, meta: r.meta,
+          rotuloMeta: "Meta da semana",
+          notaRealizado: r.realizado > r.contado ? `conta ${r.contado}` : undefined,
+          dica: "Clique para filtrar este observador",
+        });
       },
     },
     grid: multi
@@ -1303,6 +1302,7 @@ const barObservadores = computed(() => {
     ],
     xAxis: blocos.map((bl, i) => ({
       ...cleanXAxis(bl.rows.map(r => r.short), { fontSize: 10, interval: 0, rotate: 28 }),
+      axisPointer: { show: true, type: "shadow" as const, shadowStyle: { color: "rgba(148,163,184,.14)" }, z: 0 },
       gridIndex: i,
     })),
     yAxis: blocos.map((_, i) => ({ ...silentYAxis, min: 0, max: maxY, gridIndex: i })),

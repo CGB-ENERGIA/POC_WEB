@@ -323,6 +323,7 @@ import {
 } from "echarts/components";
 import VChart from "vue-echarts";
 import { chartInk, rotuloValor, rotuloEixo } from "@/lib/chart-ink";
+import { tipRealizadoMeta } from "@/lib/tip-meta";
 import { useChecklistData, fmtN } from "@/composables/useChecklistData";
 import { faixaDaSemana } from "@/lib/semanas";
 import { filterByGerencia, filterByGerente, semanaDaSub, filterObserverRoster, uniqueChartLabels, tallyObserverRecords, normMatricula, indexEmployees, matchSubmissionToEmployee, filterByCoordenador } from "@/lib/dashboard";
@@ -1080,12 +1081,10 @@ const chartObservador = computed(() => {
         if (!first) return "";
         const r = rows[Math.floor(first.seriesIndex / 3) * (multi ? porLinha : rows.length) + first.dataIndex];
         if (!r) return "";
-        const ok = r.realizado >= r.meta;
-        return tipHtml(r.nome, [
-          { label: "Função", value: r.funcao },
-          { label: "Realizado", value: String(r.realizado), color: ok ? okColor : missColor },
-          { label: "Meta", value: String(r.meta), color: metaTick },
-        ], "Clique para filtrar este observador");
+        return tipRealizadoMeta({
+          nome: r.nome, funcao: r.funcao, realizado: r.realizado, meta: r.meta,
+          dica: "Clique para filtrar este observador",
+        });
       },
     },
     grid: multi
@@ -1123,6 +1122,7 @@ const chartObservador = computed(() => {
     ],
     xAxis: blocos.map((bl, i) => ({
       ...cleanXAxis(bl.rows.map(r => r.short), { fontSize: 10, rotate: 30, interval: 0 }),
+      axisPointer: { show: true, type: "shadow" as const, shadowStyle: { color: "rgba(148,163,184,.14)" }, z: 0 },
       gridIndex: i,
     })),
     yAxis: blocos.map((_, i) => ({ show: false, min: 0, max: maxY, gridIndex: i })),
