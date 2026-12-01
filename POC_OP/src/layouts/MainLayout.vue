@@ -1,5 +1,6 @@
 <template>
   <q-layout view="lHh Lpr lFf" class="app-layout">
+    <a href="#conteudo-principal" class="skip-link" @click.prevent="irParaConteudo">Ir para o conteúdo</a>
     <q-header elevated class="app-header">
       <q-toolbar class="app-header__toolbar">
         <q-btn
@@ -154,7 +155,8 @@
       </q-tooltip>
     </button>
 
-    <q-page-container>
+    <q-page-container id="conteudo-principal" tabindex="-1" class="conteudo-principal">
+      <h1 v-if="tituloPagina" class="sr-only">{{ tituloPagina }}</h1>
       <router-view />
     </q-page-container>
   </q-layout>
@@ -163,6 +165,8 @@
 <script setup lang="ts">
 import { ref, computed, watch, provide, onMounted, onUnmounted } from "vue";
 import { THEME_KEY } from "vue-echarts";
+import { useRoute } from "vue-router";
+import { tituloDaRota } from "@/boot/acessibilidade";
 import { carregarSemanas } from "@/lib/semanas";
 import { useQuasar } from "quasar";
 import BrandLogo from "@/components/BrandLogo.vue";
@@ -179,7 +183,11 @@ import { ultimaValidacao, carregarUltimaValidacao, formatarValidacao } from "@/l
 const $q = useQuasar();
 
 // Mesma família de fonte da interface em todos os gráficos (ECharts desenha em canvas e não herda do CSS)
+// Quem pediu menos movimento no sistema operacional não precisa esperar a animação de entrada dos gráficos
+const semAnimacao = typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+
 provide(THEME_KEY, {
+  animation: !semAnimacao,
   // O balão (tooltip) sai do card e é desenhado no <body>: o fundo rebaixado do gráfico tem overflow escondido e cortava o texto
   tooltip: { appendTo: () => document.body, confine: true, transitionDuration: 0 },
   textStyle: { fontFamily: '"Inter", system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif' },
@@ -313,6 +321,13 @@ const fieldLinks: EssentialLinkProps[] = [
     external: true,
   },
 ];
+
+const route = useRoute();
+// Páginas que já têm o próprio título principal (h1) não repetem o do layout
+const tituloPagina = computed(() => (["/aprovacoes", "/cadastro-pwa", "/insights"].includes(route.path) ? "" : tituloDaRota(route.path)));
+function irParaConteudo() {
+  document.getElementById("conteudo-principal")?.focus();
+}
 
 const DRAWER_W = 300;
 const leftDrawerOpen = ref(false);
