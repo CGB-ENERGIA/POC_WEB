@@ -177,10 +177,10 @@
       <div class="row q-col-gutter-md">
 
         <!-- LEFT+CENTER (8 cols) -->
-        <div class="col-12 col-md-8">
+        <div class="col-12 col-md-8 column no-wrap">
 
           <!-- Row 1: Comportamento de Desvio Mensal + Qnt Inconformidade por Base -->
-          <div class="row q-col-gutter-md q-mb-md">
+          <div class="row q-col-gutter-md q-mb-md col">
             <div class="col-12 col-md-6">
               <q-card flat bordered class="chart-card">
                 <q-card-section class="q-pb-none">
@@ -188,7 +188,7 @@
                   <div class="text-caption text-grey-6">Clique no mês para abrir aquele recorte</div>
                 </q-card-section>
                 <q-card-section>
-                  <v-chart class="chart-hit" :option="chartTendenciaMensal" autoresize style="height:260px" @click="onMesClick" />
+                  <v-chart class="chart-hit chart-fill" :option="chartTendenciaMensal" autoresize style="min-height:260px" @click="onMesClick" />
                 </q-card-section>
               </q-card>
             </div>
@@ -199,14 +199,14 @@
                   <div class="text-caption text-grey-6">Clique na base para filtrar o restante</div>
                 </q-card-section>
                 <q-card-section>
-                  <v-chart class="chart-hit" :option="chartBase" autoresize style="height:260px" @click="onBaseClick" />
+                  <v-chart class="chart-hit chart-fill" :option="chartBase" autoresize style="min-height:260px" @click="onBaseClick" />
                 </q-card-section>
               </q-card>
             </div>
           </div>
 
           <!-- Row 2: Por Gerência + Por Equipe -->
-          <div class="row q-col-gutter-md">
+          <div class="row q-col-gutter-md col">
             <div class="col-12 col-md-6">
               <q-card flat bordered class="chart-card">
                 <q-card-section class="q-pb-none">
@@ -214,7 +214,7 @@
                   <div class="text-caption text-grey-6">Clique na gerência para filtrar</div>
                 </q-card-section>
                 <q-card-section>
-                  <v-chart class="chart-hit" :option="chartGerencia" autoresize style="height:260px" @click="onGerenciaClick" />
+                  <v-chart class="chart-hit chart-fill" :option="chartGerencia" autoresize style="min-height:260px" @click="onGerenciaClick" />
                 </q-card-section>
               </q-card>
             </div>
@@ -225,7 +225,7 @@
                   <div class="text-caption text-grey-6">Clique na equipe · role para ver mais</div>
                 </q-card-section>
                 <q-card-section>
-                  <v-chart ref="equipeChart" class="chart-hit" :option="chartEquipe" autoresize style="height:260px" @click="onEquipeClick" />
+                  <v-chart ref="equipeChart" class="chart-hit chart-fill" :option="chartEquipe" autoresize style="min-height:260px" @click="onEquipeClick" />
                 </q-card-section>
               </q-card>
             </div>
@@ -233,17 +233,30 @@
 
         </div>
 
-        <!-- RIGHT: Ranking (full height) -->
-        <div class="col-12 col-md-4">
-          <q-card flat bordered class="chart-card ranking-card chart-card--vertical">
-            <q-card-section class="q-pb-none">
-              <div class="text-subtitle1 text-weight-bold">Ranking Geral de Não Conformidades</div>
-              <div class="text-caption text-grey-6">Clique no item para ver só ele</div>
-            </q-card-section>
-            <q-card-section>
-              <v-chart ref="rankingChart" class="chart-hit" :option="chartRanking" autoresize style="height:536px" @click="onRankingClick" />
-            </q-card-section>
-          </q-card>
+        <!-- RIGHT: Ranking por Categoria (em cima) + Ranking Geral (embaixo, ocupa o resto da altura) -->
+        <div class="col-12 col-md-4 column no-wrap">
+          <div class="q-mb-md">
+            <q-card flat bordered class="chart-card">
+              <q-card-section class="q-pb-none">
+                <div class="text-subtitle1 text-weight-bold">Ranking por Categoria</div>
+                <div class="text-caption text-grey-6">Clique na categoria para filtrar o restante</div>
+              </q-card-section>
+              <q-card-section>
+                <v-chart ref="categoriaChart" class="chart-hit" :option="chartCategoriaRank" autoresize style="height:260px" @click="onCategoriaClick" />
+              </q-card-section>
+            </q-card>
+          </div>
+          <div class="col">
+            <q-card flat bordered class="chart-card ranking-card chart-card--vertical">
+              <q-card-section class="q-pb-none">
+                <div class="text-subtitle1 text-weight-bold">Ranking Geral de Não Conformidades</div>
+                <div class="text-caption text-grey-6">Clique no item para ver só ele</div>
+              </q-card-section>
+              <q-card-section>
+                <v-chart ref="rankingChart" class="chart-hit chart-fill" :option="chartRanking" autoresize style="min-height:460px" @click="onRankingClick" />
+              </q-card-section>
+            </q-card>
+          </div>
         </div>
 
       </div>
@@ -267,7 +280,7 @@ import {
   DataZoomComponent
 } from "echarts/components";
 import VChart from "vue-echarts";
-import { chartInk, withAlpha, rotuloValor, rotuloEixo } from "@/lib/chart-ink";
+import { chartInk, withAlpha, rotuloValor, rotuloEixo, nomeCategoria } from "@/lib/chart-ink";
 import { useChecklistData, fmtN, fmtPct } from "@/composables/useChecklistData";
 import {
   fetchNaoConformesPorMes, semanaDaSub, foldName, fetchHierarquiaEquipes, hierarquiaDaEquipe,
@@ -278,6 +291,8 @@ import { lerTipoPoc, salvarTipoPoc } from "@/lib/tipo-poc";
 import { useLarguraGrafico, larguraRotulo } from "@/composables/useLarguraGrafico";
 
 const equipeChart = ref<unknown>(null);
+const categoriaChart = ref<unknown>(null);
+const wCategoria = useLarguraGrafico(categoriaChart);
 const rankingChart = ref<unknown>(null);
 const wEquipe = useLarguraGrafico(equipeChart);
 const wRanking = useLarguraGrafico(rankingChart);
@@ -491,6 +506,13 @@ function onEquipeClick(p: EcClick) {
   viz.equipe = viz.equipe === row.equipe ? null : row.equipe;
 }
 
+function onCategoriaClick(p: EcClick) {
+  if (p.componentType !== "series") return;
+  const row = categoriaRows.value[p.dataIndex ?? -1];
+  if (!row) return;
+  filters.categoria = alternar(filters.categoria, row.name, eventoDe(p));
+}
+
 function onRankingClick(p: EcClick) {
   if (p.componentType !== "series") return;
   const row = rankingRows.value[p.dataIndex ?? -1];
@@ -582,10 +604,10 @@ const subsNoBase = computed(() => applySlice(submissions.value, { base: true }))
 const subsNoGerencia = computed(() => applySlice(submissions.value, { gerencia: true }));
 const subsNoEquipe = computed(() => applySlice(submissions.value, { equipe: true }));
 
-function respsOf(subs: typeof submissions.value, omitPergunta = false) {
+function respsOf(subs: typeof submissions.value, omitPergunta = false, omitCategoria = false) {
   const ids = new Set(subs.map((s) => s.id));
   let r = responses.value.filter((resp) => ids.has(resp.submission_id));
-  if (ativo(filters.categoria)) r = r.filter((resp) => casa(filters.categoria, resp.categoria, igualCI));
+  if (!omitCategoria && ativo(filters.categoria)) r = r.filter((resp) => casa(filters.categoria, resp.categoria, igualCI));
   if (!omitPergunta && viz.pergunta) r = r.filter((resp) => resp.pergunta === viz.pergunta);
   return r;
 }
@@ -692,6 +714,7 @@ function hBar(
   color = P.inconf,
   foot = "Clique para filtrar as outras visões",
   larguraPx = 0,
+  formatarEixo?: (v: string) => string,
 ) {
   const names = rows.map((r) => r.name);
   const maxVal = Math.max(...rows.map((r) => r.value), 1);
@@ -716,9 +739,10 @@ function hBar(
       axisLine: { show: false },
       axisTick: { show: false },
       splitLine: { show: false },
-      axisLabel: larguraPx
-        ? rotuloEixo({ width: larguraPx, overflow: "truncate" as const })
-        : rotuloEixo(),
+      axisLabel: {
+        ...(larguraPx ? rotuloEixo({ width: larguraPx, overflow: "truncate" as const }) : rotuloEixo()),
+        ...(formatarEixo ? { formatter: formatarEixo } : {}),
+      },
     },
     series: [{
       type: "bar" as const,
@@ -882,6 +906,50 @@ const chartGerencia = computed(() => {
     P.inconf,
     "Clique para filtrar a gerência",
   );
+});
+
+/** Não conformidades por categoria (o filtro de categoria não esconde as demais barras, só destaca a escolhida). */
+const categoriaRows = computed(() => {
+  const chave = (c: string) => c.trim().toLowerCase();
+  const grupos = new Map<string, { nc: number; grafias: Map<string, number> }>();
+  for (const r of respsOf(filteredSubs.value, false, true)) {
+    if (r.resposta !== "nao_conforme") continue;
+    const cat = r.categoria ?? "Sem categoria";
+    const g = grupos.get(chave(cat)) ?? { nc: 0, grafias: new Map<string, number>() };
+    g.nc++;
+    g.grafias.set(cat, (g.grafias.get(cat) ?? 0) + 1);
+    grupos.set(chave(cat), g);
+  }
+  return [...grupos.values()]
+    .map((g) => {
+      const grafia = [...g.grafias.entries()].sort((a, b) => b[1] - a[1])[0]![0];
+      // usa a mesma grafia dos botões do filtro Categoria, para o botão acender ao clicar na barra
+      const botao = categorias.value.find((c) => chave(c) === chave(grafia));
+      return { name: botao ?? grafia, value: g.nc };
+    })
+    .sort((a, b) => a.value - b.value);
+});
+
+const chartCategoriaRank = computed(() => {
+  const rows = categoriaRows.value;
+  return {
+    ...hBar(
+      rows,
+      ativo(filters.categoria) ? filters.categoria : null,
+      P.inconf,
+      "Clique para filtrar esta categoria",
+      larguraRotulo(wCategoria.value, 110, 240, 0.42),
+      nomeCategoria,
+    ),
+    dataZoom: [{
+      type: "inside" as const,
+      orient: "vertical" as const,
+      startValue: Math.max(0, rows.length - 9),
+      endValue: Math.max(0, rows.length - 1),
+      zoomOnMouseWheel: false,
+      moveOnMouseWheel: true,
+    }],
+  };
 });
 
 const chartEquipe = computed(() => {

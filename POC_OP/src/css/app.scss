@@ -164,6 +164,9 @@ body.body--dark {
   --chart-inset: inset 0 1px 4px rgba(0, 0, 0, 0.35);
 }
 
+// Gráfico que cresce junto com o card (altura mínima definida no próprio gráfico)
+.chart-fill { flex: 1 1 auto; }
+
 x-vue-echarts {
   display: block;
   background: var(--chart-bg);
