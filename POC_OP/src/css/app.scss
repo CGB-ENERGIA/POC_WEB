@@ -116,14 +116,14 @@ body.body--dark {
 .q-page .q-card.kpi-stat-card,
 .q-page .q-card.kpi-legend-card { overflow: hidden; }
 
-.chart-card > .q-card-section:last-child,
-.cat-card > .q-card-section:last-child {
+.chart-card > .q-card__section:last-child,
+.cat-card > .q-card__section:last-child {
   flex: 1 1 auto;
   min-height: 0;
   display: flex;
   flex-direction: column;
 }
-.chart-card:not(.chart-card--vertical) > .q-card-section.q-pb-none {
+.chart-card:not(.chart-card--vertical) > .q-card__section.q-pb-none {
   min-height: 58px;
 }
 
