@@ -407,7 +407,7 @@ onUnmounted(() => {
 
   // Menu recolhido: vira uma aba colada na borda esquerda da tela
   &--closed {
-    width: 18px;
+    width: 14px;
     height: 44px;
     border-left: none;
     border-radius: 0 12px 12px 0;

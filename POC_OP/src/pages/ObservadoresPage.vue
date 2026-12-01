@@ -291,7 +291,7 @@
                       <q-tooltip>Ampliar</q-tooltip>
                     </q-btn>
                   </div>
-                  <v-chart class="chart-hit" :option="chartFuncao" autoresize :style="{ height: alturaGraficos }" @click="onFuncaoClick" />
+                  <v-chart ref="funcaoChart" class="chart-hit" :option="chartFuncao" autoresize :style="{ height: alturaGraficos }" @click="onFuncaoClick" />
                 </q-card-section>
               </q-card>
             </div>
@@ -334,7 +334,7 @@
                 <q-card-section class="q-pa-xs">
                   <div class="chart-card-title">Inconformidades por Categoria</div>
                   <div class="chart-caption">Clique para filtrar</div>
-                  <v-chart class="chart-hit" :option="chartIncCat" autoresize :style="{ height: alturaGraficos }" @click="onCategoriaClick" />
+                  <v-chart ref="incCatChart" class="chart-hit" :option="chartIncCat" autoresize :style="{ height: alturaGraficos }" @click="onCategoriaClick" />
                 </q-card-section>
               </q-card>
             </div>
@@ -382,6 +382,11 @@ import { chartInk } from "@/lib/chart-ink";
 import { useChecklistData, fmtN } from "@/composables/useChecklistData";
 import { filterByGerencia, filterByGerente, semanaDaSub, indexEmployees, matchSubmissionToEmployee, filterByCoordenador } from "@/lib/dashboard";
 import { lerTipoPoc, salvarTipoPoc } from "@/lib/tipo-poc";
+import { useLarguraGrafico, larguraRotulo } from "@/composables/useLarguraGrafico";
+const funcaoChart = ref<unknown>(null);
+const incCatChart = ref<unknown>(null);
+const wFuncao = useLarguraGrafico(funcaoChart);
+const wIncCat = useLarguraGrafico(incCatChart);
 
 use([CanvasRenderer, BarChart, PieChart, GridComponent, TooltipComponent, LegendComponent]);
 
@@ -867,7 +872,7 @@ const chartEquipes = computed(() => {
     yAxis: {
       type: "category" as const, inverse: true,
       axisLine: { show: false }, axisTick: { show: false },
-      axisLabel: { color: chartInk.axis, fontSize: 9.5, width: 88, overflow: "truncate" as const },
+      axisLabel: { color: chartInk.axis, fontSize: 9.5, width: larguraRotulo(wFuncao.value, 88, 200, 0.4), overflow: "truncate" as const },
       data: top.map(([nome]) => nome),
     },
     series: [{
@@ -946,7 +951,7 @@ const chartIncCat = computed(() => {
     yAxis: {
       type: "category" as const, inverse: true,
       axisLine: { show: false }, axisTick: { show: false },
-      axisLabel: { color: chartInk.axis, fontSize: 9.5, width: 88, overflow: "truncate" as const },
+      axisLabel: { color: chartInk.axis, fontSize: 9.5, width: larguraRotulo(wIncCat.value, 88, 200, 0.4), overflow: "truncate" as const },
       data: cats.map(([c]) => c),
     },
     series: [{

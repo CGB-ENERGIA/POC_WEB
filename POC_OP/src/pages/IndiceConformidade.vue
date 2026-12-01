@@ -225,7 +225,7 @@
                   <div class="text-caption text-grey-6">Clique na equipe · role para ver mais</div>
                 </q-card-section>
                 <q-card-section>
-                  <v-chart class="chart-hit" :option="chartEquipe" autoresize style="height:260px" @click="onEquipeClick" />
+                  <v-chart ref="equipeChart" class="chart-hit" :option="chartEquipe" autoresize style="height:260px" @click="onEquipeClick" />
                 </q-card-section>
               </q-card>
             </div>
@@ -241,7 +241,7 @@
               <div class="text-caption text-grey-6">Clique no item para ver só ele</div>
             </q-card-section>
             <q-card-section>
-              <v-chart class="chart-hit" :option="chartRanking" autoresize style="height:536px" @click="onRankingClick" />
+              <v-chart ref="rankingChart" class="chart-hit" :option="chartRanking" autoresize style="height:536px" @click="onRankingClick" />
             </q-card-section>
           </q-card>
         </div>
@@ -275,6 +275,12 @@ import {
   type NcPorMesOpts, type EquipeHier,
 } from "@/lib/dashboard";
 import { lerTipoPoc, salvarTipoPoc } from "@/lib/tipo-poc";
+import { useLarguraGrafico, larguraRotulo } from "@/composables/useLarguraGrafico";
+
+const equipeChart = ref<unknown>(null);
+const rankingChart = ref<unknown>(null);
+const wEquipe = useLarguraGrafico(equipeChart);
+const wRanking = useLarguraGrafico(rankingChart);
 
 use([
   CanvasRenderer, BarChart, LineChart,
@@ -685,6 +691,7 @@ function hBar(
   selected: string | null,
   color = P.inconf,
   foot = "Clique para filtrar as outras visões",
+  larguraPx = 0,
 ) {
   const names = rows.map((r) => r.name);
   const maxVal = Math.max(...rows.map((r) => r.value), 1);
@@ -709,7 +716,9 @@ function hBar(
       axisLine: { show: false },
       axisTick: { show: false },
       splitLine: { show: false },
-      axisLabel: { color: chartInk.axis, fontSize: 11 },
+      axisLabel: larguraPx
+        ? { color: chartInk.axis, fontSize: 11, width: larguraPx, overflow: "truncate" as const }
+        : { color: chartInk.axis, fontSize: 11 },
     },
     series: [{
       type: "bar" as const,
@@ -774,7 +783,7 @@ const equipeRows = computed(() => {
     .sort((a, b) => a[1] - b[1])
     .map(([equipe, value]) => ({
       equipe,
-      name: equipe.length > 16 ? `${equipe.slice(0, 15)}…` : equipe,
+      name: equipe,
       value,
     }));
 });
@@ -790,7 +799,7 @@ const rankingRows = computed(() => {
     .slice(-17)
     .map(([pergunta, value]) => ({
       pergunta,
-      short: pergunta.length > 28 ? `${pergunta.slice(0, 27)}.` : pergunta,
+      short: pergunta,
       value,
     }));
 });
@@ -894,6 +903,7 @@ const chartEquipe = computed(() => {
       selected,
       P.inconf,
       "Clique para filtrar esta equipe",
+      larguraRotulo(wEquipe.value, 90, 220),
     ),
     dataZoom: [{
       type: "inside" as const,
@@ -928,7 +938,7 @@ const chartRanking = computed(() => {
       axisLine: { show: false },
       axisTick: { show: false },
       splitLine: { show: false },
-      axisLabel: { color: chartInk.axis, fontSize: 11 },
+      axisLabel: { color: chartInk.axis, fontSize: 11, width: larguraRotulo(wRanking.value, 120, 400, 0.52), overflow: "truncate" as const },
     },
     series: [{
       type: "bar" as const,

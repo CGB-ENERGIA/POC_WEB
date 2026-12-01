@@ -120,7 +120,7 @@
                 <div class="dash-card__sub">% Conformidade · período selecionado</div>
               </div>
             </div>
-            <v-chart :option="observBarOption" autoresize style="height: 260px" />
+            <v-chart ref="observChart" :option="observBarOption" autoresize style="height: 260px" />
           </div>
         </div>
 
@@ -182,6 +182,9 @@
 
 <script setup lang="ts">
 import { chartInk } from "@/lib/chart-ink";
+import { useLarguraGrafico, larguraRotulo } from "@/composables/useLarguraGrafico";
+const observChart = ref<unknown>(null);
+const wObserv = useLarguraGrafico(observChart);
 import { ref, computed, watch, onMounted } from "vue"
 import { persistirFiltros } from "@/lib/filtros-persistentes"
 import { useQuasar } from "quasar"
@@ -478,7 +481,7 @@ const observBarOption = computed(() => {
   return {
     backgroundColor: "transparent",
     tooltip: { trigger: "axis", axisPointer: { type: "shadow" as const } },
-    grid: { top: 8, right: 56, bottom: 8, left: 110 },
+    grid: { top: 8, right: 56, bottom: 8, left: larguraRotulo(wObserv.value, 100, 220, 0.3) + 12 },
     xAxis: {
       type: "value",
       max: 100,
@@ -490,7 +493,7 @@ const observBarOption = computed(() => {
     yAxis: {
       type: "category",
       data: top.map(o => o.nome.split(" ").slice(0, 2).join(" ")),
-      axisLabel: { color: chartInk.muted, fontSize: 10, width: 100, overflow: "truncate" as const },
+      axisLabel: { color: chartInk.muted, fontSize: 10, width: larguraRotulo(wObserv.value, 100, 220, 0.3), overflow: "truncate" as const },
       axisTick: { show: false },
       axisLine: { show: false },
     },

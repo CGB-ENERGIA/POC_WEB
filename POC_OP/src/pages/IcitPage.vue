@@ -273,7 +273,7 @@
             </q-card-section>
             <q-card-section class="equipe-body">
               <div class="equipe-scroll">
-                <v-chart class="chart-hit" :option="chartEquipe" autoresize :style="{ height: alturaEquipe + 'px' }" @click="onEquipeClick" />
+                <v-chart ref="equipeChart" class="chart-hit" :option="chartEquipe" autoresize :style="{ height: alturaEquipe + 'px' }" @click="onEquipeClick" />
               </div>
             </q-card-section>
           </q-card>
@@ -311,6 +311,9 @@ import {
 import { lerTipoPoc, salvarTipoPoc } from "@/lib/tipo-poc";
 import { lerFiltros, salvarFiltros } from "@/lib/filtros-salvos";
 import { metaRoleFrom } from "@/composables/useGoals";
+import { useLarguraGrafico, larguraRotulo } from "@/composables/useLarguraGrafico";
+const equipeChart = ref<unknown>(null);
+const wEquipe = useLarguraGrafico(equipeChart);
 
 use([
   CanvasRenderer, BarChart, LineChart,
@@ -1022,7 +1025,7 @@ const chartTolerancia = computed(() => {
     yAxis: {
       type: "category" as const, data: rows.map((r) => r.pergunta),
       axisLine: { show: false }, axisTick: { show: false }, splitLine: { show: false },
-      axisLabel: { color: chartInk.axis, fontSize: 10, width: 170, overflow: "truncate" as const },
+      axisLabel: { color: chartInk.axis, fontSize: 10, width: larguraRotulo(wEquipe.value, 120, 380, 0.42), overflow: "truncate" as const },
     },
     dataZoom: [{
       type: "inside" as const,

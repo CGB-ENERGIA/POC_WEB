@@ -499,7 +499,9 @@ body:not(.body--dark) {
 }
 
 // ── Resumo de filtros ativos (chips) — igual em todos os relatórios ───────────
-.filter-summary { display: flex; align-items: center; gap: 6px; padding-top: 6px; flex-wrap: wrap; }
+.filter-summary { display: flex; align-items: center; gap: 6px; padding: 6px 16px 8px; flex-wrap: wrap; }
+// Painel de filtros aberto: a barra já tem o próprio recuo
+.filter-bar:has(.filter-collapsible:not(.is-hidden)) .filter-summary { padding-left: 0; padding-right: 0; }
 .filter-summary__label { font-size: 11px; color: var(--poc-muted); font-weight: 600; }
 .filter-chip {
   display: inline-flex; align-items: center; height: 22px; padding: 0 10px;
