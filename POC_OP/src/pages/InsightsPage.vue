@@ -34,6 +34,15 @@
           </div>
           <div class="filter-row">
             <div class="fgroup">
+              <span class="fgroup__label">Coordenador</span>
+              <div class="pill-group">
+                <button :class="['pill', !ativo(filters.coordenador) && 'pill--active']" @click="filters.coordenador = 'Todos'">Todos</button>
+                <button v-for="c in coordenadores" :key="c" :class="['pill', marcado(filters.coordenador, c) && 'pill--active']" @click="filters.coordenador = alternar(filters.coordenador, c, $event)">{{ c }}</button>
+              </div>
+            </div>
+          </div>
+          <div class="filter-row">
+            <div class="fgroup">
               <span class="fgroup__label">Base</span>
               <div class="pill-group">
                 <button :class="['pill', !ativo(filters.base) && 'pill--active']" @click="filters.base = 'Todos'">Todos</button>
@@ -275,7 +284,7 @@ import { useChecklistData } from "@/composables/useChecklistData";
 import { useHierarquiaEquipe } from "@/composables/useHierarquiaEquipe";
 import { useLarguraGrafico, larguraRotulo } from "@/composables/useLarguraGrafico";
 import {
-  fetchAcidentes, fetchMetasSemanais, semanaDaSub, mesQueConta, chaveEquipe,
+  fetchAcidentes, fetchMetasSemanais, semanaDaSub, mesQueConta, chaveEquipe, foldName, normMatricula,
   type AcidenteRow, type MetaSemanalRow, type ResponseRow, type SubmissionRow,
 } from "@/lib/dashboard";
 import { partesLocais } from "@/lib/semanas";
@@ -302,12 +311,13 @@ const meses = [
 const bases = ["BCB", "BDC", "ITM", "PDS", "PDT", "STI"];
 const gerencias = ["ADM", "ALOJAMENTO", "GERE", "GOMAN", "GSTC", "LOGISTICA", "OFICINA", "SESMT", "SPOT"];
 
-const filters = reactive({ ano: new Date().getFullYear(), mes: "Todos", base: "Todos", gerencia: "Todos" });
+const filters = reactive({ ano: new Date().getFullYear(), mes: "Todos", base: "Todos", gerencia: "Todos", coordenador: "Todos" });
 persistirFiltros("insights", filters);
 
 // ─── Dados ────────────────────────────────────────────────────────────────────
 const { loading, load, submissions, responses, contagens, employees, mapaTz } = useChecklistData();
-const { hierEquipes, gerenciaDaSub, baseDaSub } = useHierarquiaEquipe(employees);
+const { hierEquipes, coordenadoresOpts, gerenciaDaSub, baseDaSub, passaCoordenadorGerente } = useHierarquiaEquipe(employees);
+const coordenadores = computed(() => coordenadoresOpts.value.filter((c) => c !== "Todos"));
 const acidentes = shallowRef<AcidenteRow[] | null>(null);
 const metasMes = shallowRef<MetaSemanalRow[] | null>(null);
 const carregandoExtras = ref(false);
@@ -354,7 +364,15 @@ watch(() => [filters.ano, filters.mes], carregar);
 function passaBaseGerencia(sub: { equipe?: string | null; auditagem?: string | null; base?: string | null }): boolean {
   if (ativo(filters.base) && !casa(filters.base, baseDaSub(sub))) return false;
   if (ativo(filters.gerencia) && !casa(filters.gerencia, gerenciaDaSub(sub))) return false;
+  if (ativo(filters.coordenador) && !passaCoordenadorGerente(sub, filters.coordenador, "Todos")) return false;
   return true;
+}
+
+/** Observador da meta pertence a algum dos coordenadores escolhidos (pelo cadastro de funcionários). */
+function coordenadorDoObservadorCasa(matricula: string): boolean {
+  const alvo = valores(filters.coordenador).map((c) => foldName(c));
+  const emp = employees.value.find((e) => normMatricula(e.matricula) === normMatricula(matricula));
+  return !!emp && alvo.includes(foldName(emp.coordenador ?? ""));
 }
 
 const entrada = computed<EntradaInsights | null>(() => {
@@ -408,10 +426,12 @@ const entrada = computed<EntradaInsights | null>(() => {
 
   const roster = [...hierEquipes.value.entries()]
     .map(([k, h]) => ({ equipe: chaveEquipe(k), base: (h.base || "").toUpperCase(), gerencia: (h.gerencia || "").toUpperCase() }))
-    .filter((r) => r.equipe && (!ativo(filters.base) || casa(filters.base, r.base)) && (!ativo(filters.gerencia) || casa(filters.gerencia, r.gerencia)));
+    .filter((r) => r.equipe && (!ativo(filters.base) || casa(filters.base, r.base)) && (!ativo(filters.gerencia) || casa(filters.gerencia, r.gerencia))
+      && (!ativo(filters.coordenador) || passaCoordenadorGerente({ equipe: r.equipe }, filters.coordenador, "Todos")));
 
   const ms = mesesEscolhidos.value;
-  const rotuloPeriodo = ms.length ? `${ms.map((m) => meses[m - 1]!.label).join(", ")}/${filters.ano}` : `ano ${filters.ano}`;
+  const coord = ativo(filters.coordenador) ? ` · coord. ${valores(filters.coordenador).join(", ")}` : "";
+  const rotuloPeriodo = (ms.length ? `${ms.map((m) => meses[m - 1]!.label).join(", ")}/${filters.ano}` : `ano ${filters.ano}`) + coord;
 
   return {
     periodo: rotuloPeriodo,
@@ -431,7 +451,8 @@ const entrada = computed<EntradaInsights | null>(() => {
       : null,
     metas: metasMes.value
       ? metasMes.value
-        .filter((m) => (!ativo(filters.base) || casa(filters.base, (m.base ?? "").toUpperCase())) && (!ativo(filters.gerencia) || casa(filters.gerencia, (m.gerencia ?? "").toUpperCase())))
+        .filter((m) => (!ativo(filters.base) || casa(filters.base, (m.base ?? "").toUpperCase())) && (!ativo(filters.gerencia) || casa(filters.gerencia, (m.gerencia ?? "").toUpperCase()))
+          && (!ativo(filters.coordenador) || coordenadorDoObservadorCasa(m.matricula)))
         .map((m) => ({ nome: m.nome, base: m.base ?? "", realizado: m.realizado, meta: m.meta, real: m.real }))
       : null,
   };
