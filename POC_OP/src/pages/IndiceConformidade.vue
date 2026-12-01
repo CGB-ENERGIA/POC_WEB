@@ -173,91 +173,68 @@
       </div>
       </div>
 
-      <!-- Charts main grid -->
-      <div class="row q-col-gutter-md">
+      <!-- Grade 3 x 2: a linha de cima alinha os três primeiros cards e a de baixo os três últimos (mesma altura) -->
+      <div class="indice-grid">
 
-        <!-- LEFT+CENTER (8 cols) -->
-        <div class="col-12 col-md-8 column no-wrap">
+        <q-card flat bordered class="chart-card">
+          <q-card-section class="q-pb-none">
+            <div class="text-subtitle1 text-weight-bold">Comportamento de Desvio Mensal</div>
+            <div class="text-caption text-grey-6">Clique no mês para abrir aquele recorte</div>
+          </q-card-section>
+          <q-card-section>
+            <v-chart class="chart-hit chart-fill" :option="chartTendenciaMensal" autoresize style="min-height:260px" @click="onMesClick" />
+          </q-card-section>
+        </q-card>
 
-          <!-- Row 1: Comportamento de Desvio Mensal + Qnt Inconformidade por Base -->
-          <div class="row q-col-gutter-md q-mb-md col">
-            <div class="col-12 col-md-6">
-              <q-card flat bordered class="chart-card">
-                <q-card-section class="q-pb-none">
-                  <div class="text-subtitle1 text-weight-bold">Comportamento de Desvio Mensal</div>
-                  <div class="text-caption text-grey-6">Clique no mês para abrir aquele recorte</div>
-                </q-card-section>
-                <q-card-section>
-                  <v-chart class="chart-hit chart-fill" :option="chartTendenciaMensal" autoresize style="min-height:260px" @click="onMesClick" />
-                </q-card-section>
-              </q-card>
-            </div>
-            <div class="col-12 col-md-6">
-              <q-card flat bordered class="chart-card">
-                <q-card-section class="q-pb-none">
-                  <div class="text-subtitle1 text-weight-bold">Qnt Inconformidade por Base</div>
-                  <div class="text-caption text-grey-6">Clique na base para filtrar o restante</div>
-                </q-card-section>
-                <q-card-section>
-                  <v-chart class="chart-hit chart-fill" :option="chartBase" autoresize style="min-height:260px" @click="onBaseClick" />
-                </q-card-section>
-              </q-card>
-            </div>
-          </div>
+        <q-card flat bordered class="chart-card">
+          <q-card-section class="q-pb-none">
+            <div class="text-subtitle1 text-weight-bold">Qnt Inconformidade por Base</div>
+            <div class="text-caption text-grey-6">Clique na base para filtrar o restante</div>
+          </q-card-section>
+          <q-card-section>
+            <v-chart class="chart-hit chart-fill" :option="chartBase" autoresize style="min-height:260px" @click="onBaseClick" />
+          </q-card-section>
+        </q-card>
 
-          <!-- Row 2: Por Gerência + Por Equipe -->
-          <div class="row q-col-gutter-md col">
-            <div class="col-12 col-md-6">
-              <q-card flat bordered class="chart-card">
-                <q-card-section class="q-pb-none">
-                  <div class="text-subtitle1 text-weight-bold">Qnt de Inconformidade por Gerência</div>
-                  <div class="text-caption text-grey-6">Clique na gerência para filtrar</div>
-                </q-card-section>
-                <q-card-section>
-                  <v-chart class="chart-hit chart-fill" :option="chartGerencia" autoresize style="min-height:260px" @click="onGerenciaClick" />
-                </q-card-section>
-              </q-card>
-            </div>
-            <div class="col-12 col-md-6">
-              <q-card flat bordered class="chart-card">
-                <q-card-section class="q-pb-none">
-                  <div class="text-subtitle1 text-weight-bold">Qnt de Inconformidade por Equipe</div>
-                  <div class="text-caption text-grey-6">Clique na equipe · role para ver mais</div>
-                </q-card-section>
-                <q-card-section>
-                  <v-chart ref="equipeChart" class="chart-hit chart-fill" :option="chartEquipe" autoresize style="min-height:260px" @click="onEquipeClick" />
-                </q-card-section>
-              </q-card>
-            </div>
-          </div>
+        <q-card flat bordered class="chart-card">
+          <q-card-section class="q-pb-none">
+            <div class="text-subtitle1 text-weight-bold">Ranking por Categoria</div>
+            <div class="text-caption text-grey-6">Clique na categoria para filtrar o restante</div>
+          </q-card-section>
+          <q-card-section>
+            <v-chart ref="categoriaChart" class="chart-hit chart-fill" :option="chartCategoriaRank" autoresize style="min-height:260px" @click="onCategoriaClick" />
+          </q-card-section>
+        </q-card>
 
-        </div>
+        <q-card flat bordered class="chart-card">
+          <q-card-section class="q-pb-none">
+            <div class="text-subtitle1 text-weight-bold">Qnt de Inconformidade por Gerência</div>
+            <div class="text-caption text-grey-6">Clique na gerência para filtrar</div>
+          </q-card-section>
+          <q-card-section>
+            <v-chart class="chart-hit chart-fill" :option="chartGerencia" autoresize style="min-height:460px" @click="onGerenciaClick" />
+          </q-card-section>
+        </q-card>
 
-        <!-- RIGHT: Ranking por Categoria (em cima) + Ranking Geral (embaixo, ocupa o resto da altura) -->
-        <div class="col-12 col-md-4 column no-wrap">
-          <div class="q-mb-md">
-            <q-card flat bordered class="chart-card">
-              <q-card-section class="q-pb-none">
-                <div class="text-subtitle1 text-weight-bold">Ranking por Categoria</div>
-                <div class="text-caption text-grey-6">Clique na categoria para filtrar o restante</div>
-              </q-card-section>
-              <q-card-section>
-                <v-chart ref="categoriaChart" class="chart-hit" :option="chartCategoriaRank" autoresize style="height:260px" @click="onCategoriaClick" />
-              </q-card-section>
-            </q-card>
-          </div>
-          <div class="col">
-            <q-card flat bordered class="chart-card ranking-card chart-card--vertical">
-              <q-card-section class="q-pb-none">
-                <div class="text-subtitle1 text-weight-bold">Ranking Geral de Não Conformidades</div>
-                <div class="text-caption text-grey-6">Clique no item para ver só ele</div>
-              </q-card-section>
-              <q-card-section>
-                <v-chart ref="rankingChart" class="chart-hit chart-fill" :option="chartRanking" autoresize style="min-height:460px" @click="onRankingClick" />
-              </q-card-section>
-            </q-card>
-          </div>
-        </div>
+        <q-card flat bordered class="chart-card">
+          <q-card-section class="q-pb-none">
+            <div class="text-subtitle1 text-weight-bold">Qnt de Inconformidade por Equipe</div>
+            <div class="text-caption text-grey-6">Clique na equipe · role para ver mais</div>
+          </q-card-section>
+          <q-card-section>
+            <v-chart ref="equipeChart" class="chart-hit chart-fill" :option="chartEquipe" autoresize style="min-height:460px" @click="onEquipeClick" />
+          </q-card-section>
+        </q-card>
+
+        <q-card flat bordered class="chart-card ranking-card chart-card--vertical">
+          <q-card-section class="q-pb-none">
+            <div class="text-subtitle1 text-weight-bold">Ranking Geral de Não Conformidades</div>
+            <div class="text-caption text-grey-6">Clique no item para ver só ele</div>
+          </q-card-section>
+          <q-card-section>
+            <v-chart ref="rankingChart" class="chart-hit chart-fill" :option="chartRanking" autoresize style="min-height:460px" @click="onRankingClick" />
+          </q-card-section>
+        </q-card>
 
       </div>
     </div>
@@ -1024,6 +1001,17 @@ const chartRanking = computed(() => {
 </script>
 
 <style scoped lang="scss">
+// Três colunas iguais; cada linha tem a altura do maior card dela, e os cards esticam até ela
+.indice-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+  align-items: stretch;
+}
+@media (max-width: 1023px) {
+  .indice-grid { grid-template-columns: minmax(0, 1fr); }
+}
+
 $brand:        #8B1C2B;
 $brand-text:   #fff;
 $inactive-bg:  #f1f5f9;
