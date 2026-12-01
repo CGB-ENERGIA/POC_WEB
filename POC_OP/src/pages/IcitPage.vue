@@ -843,13 +843,16 @@ const chartMes = computed(() => {
         const filtrado = ativo(filters.mes);
         const sel = filtrado && marcado(filters.mes, String(i + 1));
         const apagado = filtrado && !sel;
+        // Abaixo da meta: só o ponto e o número ficam em âmbar; a linha continua cinza
+        const abaixo = r.value < ICIT_META;
+        const corPonto = abaixo ? P.abaixo : cor;
         return {
           value: r.value,
           // só o ponto esmaece; o número continua legível e o mês escolhido ganha destaque
-          itemStyle: apagado ? { color: withAlpha(cor, 0.35) } : undefined,
+          itemStyle: abaixo || apagado ? { color: apagado ? withAlpha(corPonto, 0.35) : corPonto } : undefined,
           label: sel
-            ? { color: chartInk.title, fontSize: 13, fontWeight: "bold" as const }
-            : { color: chartInk.axis, fontSize: 11, fontWeight: "bold" as const },
+            ? { color: abaixo ? P.abaixo : chartInk.title, fontSize: 13, fontWeight: "bold" as const }
+            : { color: abaixo ? P.abaixo : chartInk.axis, fontSize: 11, fontWeight: "bold" as const },
         };
       }),
       smooth: false,
