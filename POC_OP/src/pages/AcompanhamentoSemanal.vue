@@ -385,7 +385,7 @@ import {
   DataZoomComponent,
 } from "echarts/components";
 import VChart from "vue-echarts";
-import { chartInk } from "@/lib/chart-ink";
+import { chartInk, rotuloValor } from "@/lib/chart-ink";
 import { tipRealizadoMeta } from "@/lib/tip-meta";
 import { useChecklistData, fmtN } from "@/composables/useChecklistData";
 import { partesLocais } from "@/lib/semanas";
@@ -777,14 +777,14 @@ function linhasDaTabela(semanasEsc: number[]) {
   })).filter(semMetaSemRealizado);
 }
 
-const observerRows = computed(() => {
-  if (usaTabela.value) return linhasDaTabela(semanasNum.value);
+function observadoresDasSemanas(semanasEsc: number[]) {
+  if (usaTabela.value) return linhasDaTabela(semanasEsc);
   const idx = indexEmployees(employees.value);
   const doPeriodo = applySlice(barraGerencia.value, { week: true, mat: true });
   // cada (mês, semana) escolhido entra com a sua meta e o seu realizado; quem fez mais que a meta conta só até a meta daquela semana
   const total = new Map<string, { emp: typeof employees.value[number]; realizado: number; contado: number; meta: number }>();
   for (const mes of mesesNum.value) {
-    for (const w of semanasNum.value) {
+    for (const w of semanasEsc) {
       const slice = doPeriodo.filter((sub) => semanaDaSub(sub) === w && mesDaSub(sub) === mes);
       const dia = faixaDaSemana(filters.ano, mes, w).ini;
       let roster = filterObserverRoster(employees.value, {
@@ -826,7 +826,19 @@ const observerRows = computed(() => {
     funcao: a.emp.funcao || "—",
     coordenador: a.emp.coordenador?.trim() || "",
   })).filter(semMetaSemRealizado);
-});
+}
+
+const observerRows = computed(() => observadoresDasSemanas(semanasNum.value));
+
+/** Meta total de CADA uma das 4 semanas (ela muda de semana para semana: férias, atestados, ajustes em Configurar Metas). */
+const metaPorSemana = computed(() =>
+  [1, 2, 3, 4].map((w) => {
+    const rows = observadoresDasSemanas([w]);
+    const doObs = viz.matricula ? rows.filter((x) => x.matricula === viz.matricula) : rows;
+    return doObs.reduce((total, r) => total + r.meta, 0);
+  }),
+);
+
 
 // Ordenação do gráfico "Observações Realizadas na Semana" (null = ordem do cadastro)
 const ordemObs = ref<"desc" | "asc" | null>(null);
@@ -1341,11 +1353,13 @@ const lineWeekly = computed(() => {
   const weekData = [1, 2, 3, 4].map(s => bySemana.value[s] ?? 0);
   const weekAvg = Math.round(weekData.reduce((a, b) => a + b, 0) / Math.max(weekData.filter(Boolean).length, 1));
   const temVale = weekData.some((_, i) => rotuloLinhaSemana(weekData, i).position === "bottom");
-  // Meta de cada semana: a soma das metas dos observadores dividida pelas semanas escolhidas
-  const metaSem = Math.round(metaTotal.value / Math.max(semanasNum.value.length, 1));
-  const topo = Math.max(...weekData, metaSem, 1);
-  // Média e meta quase na mesma altura: os rótulos se afastam para não se sobrepor
-  const coladas = metaSem > 0 && Math.abs(metaSem - weekAvg) / topo < 0.09;
+  // Meta de cada semana (muda de uma semana para outra)
+  const metas = metaPorSemana.value;
+  const topo = Math.max(...weekData, ...metas, 1);
+  const maxY = topo * 1.18;
+  const altPlot = 260 - (52 + (temVale ? 44 : 32)); // altura aproximada da área do gráfico em px
+  const pxPorUnidade = altPlot / maxY;
+  const SEMANAS = ["1ª Semana", "2ª Semana", "3ª Semana", "4ª Semana"];
   return {
     tooltip: {
       ...tooltipSkin("axis"),
@@ -1353,8 +1367,10 @@ const lineWeekly = computed(() => {
         const v = numVal(p[0]?.value);
         const total = weekData.reduce((a, b) => a + b, 0);
         const pct = total ? Math.round((v / total) * 1000) / 10 : 0;
+        const i = SEMANAS.indexOf(p[0]?.name ?? "");
         return tipHtml(p[0]?.name ?? "Semana", [
           { label: "Observações", value: String(v), color: chartInk.miss },
+          { label: "Meta da semana", value: String(metas[i] ?? 0), color: chartInk.meta },
           { label: "Do mês", value: `${pct}%`.replace(".", ",") },
         ], "Clique para abrir esta semana");
       },
@@ -1362,7 +1378,7 @@ const lineWeekly = computed(() => {
     // right maior: o rótulo "Média: N" fica à direita do fim da linha, dentro do gráfico (antes era cortado: "Médi")
     grid: { left: 12, right: 84, top: 52, bottom: temVale ? 44 : 32 },
     xAxis: { ...cleanXAxis(["1ª Semana","2ª Semana","3ª Semana","4ª Semana"]), axisLine: { show: false } },
-    yAxis: { ...silentYAxis, min: 0, max: topo * 1.18 },
+    yAxis: { ...silentYAxis, min: 0, max: maxY },
     series: [{
       type: "line" as const,
       data: weekData.map((v, i) => {
@@ -1407,15 +1423,53 @@ const lineWeekly = computed(() => {
         },
         data: [
           // a linha fica exatamente no valor escrito no rótulo (média das semanas com observação)
-          { yAxis: weekAvg, label: { formatter: `Média: ${weekAvg}`, offset: [0, coladas ? 9 : 0] } },
-          ...(metaSem > 0 ? [{
-            yAxis: metaSem,
-            label: { formatter: `Meta: ${metaSem}`, color: chartInk.meta, offset: [0, coladas ? -9 : 0] },
-            lineStyle: { color: chartInk.meta, type: "dashed" as const, width: 2, shadowColor: chartInk.metaHalo, shadowBlur: 3 },
-          }] : []),
+          { yAxis: weekAvg, label: { formatter: `Média: ${weekAvg}` } },
         ]
       }
-    }]
+    },
+    // Meta de cada semana: traço + número, igual à meta dos observadores
+    {
+      name: "Meta",
+      type: "scatter" as const,
+      silent: true,
+      symbol: "rect",
+      symbolSize: [30, 5],
+      itemStyle: { color: "transparent", borderWidth: 0 },
+      z: 10,
+      data: metas.map((m, i) => {
+        const v = weekData[i] ?? 0;
+        // número da meta acima do traço; se o ponto do realizado estiver logo acima/abaixo, o número muda de lado
+        const baixo = m < v && (v - m) * pxPorUnidade < 30;
+        const alto = m >= v && (m - v) * pxPorUnidade < 24;
+        return {
+          value: [SEMANAS[i]!, m],
+          label: { position: baixo ? ("bottom" as const) : ("top" as const), distance: alto ? 24 : 8 },
+        };
+      }),
+      label: rotuloValor({
+        show: true,
+        color: chartInk.meta,
+        textBorderColor: chartInk.halo,
+        textBorderWidth: 3,
+        formatter: (p: { value: [string, number] }) => (p.value[1] ? String(p.value[1]) : ""),
+      }),
+    },
+    {
+      name: "Meta traço",
+      type: "custom" as const,
+      silent: true,
+      animation: false,
+      z: 11,
+      data: metas.map((m, i) => [i, m]),
+      renderItem: (_p: unknown, api: { value: (d: number) => number; coord: (v: number[]) => number[] }) => {
+        const [cx, cy] = api.coord([api.value(0), api.value(1)]) as [number, number];
+        return {
+          type: "line",
+          shape: { x1: cx - 16, y1: cy, x2: cx + 16, y2: cy },
+          style: { stroke: chartInk.meta, lineWidth: 2, shadowColor: chartInk.metaHalo, shadowBlur: 3 },
+        };
+      },
+    }],
   };
 });
 
