@@ -852,10 +852,13 @@ const chartMetaMes = computed(() => ({
   tooltip: {
     ...tooltipSkin("item"),
     formatter: (p: { value: number }) =>
-      tipHtml(`${mesLabel.value} · ${filters.ano}`, [
-        { label: "Realizado", value: String(p.value), color: chartInk.ok },
-        { label: "Meta", value: String(metaMensal.value), color: chartInk.meta },
-      ], viz.observadorNome || (ativo(filters.base) ? valores(filters.base).map(nomeBase).join(", ") : undefined)),
+      tipRealizadoMeta({
+        nome: `${mesLabel.value} · ${filters.ano}`,
+        funcao: viz.observadorNome || (ativo(filters.base) ? valores(filters.base).map(nomeBase).join(", ") : undefined),
+        realizado: p.value,
+        meta: metaMensal.value,
+        rotuloMeta: "Meta do mês",
+      }),
   },
   grid: { left: 12, right: 36, top: 52, bottom: 28 },
   xAxis: cleanXAxis([mesLabel.value]),
@@ -878,10 +881,13 @@ const chartMetaSemana = computed(() => {
     tooltip: {
       ...tooltipSkin("item"),
       formatter: (p: { name: string; value: number; dataIndex: number }) =>
-        tipHtml(p.name, [
-          { label: "Realizado", value: String(p.value), color: chartInk.ok },
-          { label: "Meta da semana", value: String(Math.round(weekMeta)), color: chartInk.meta },
-        ], "Clique para filtrar as outras visões"),
+        tipRealizadoMeta({
+          nome: p.name,
+          realizado: p.value,
+          meta: Math.round(weekMeta),
+          rotuloMeta: "Meta da semana",
+          dica: "Clique para filtrar as outras visões",
+        }),
     },
     grid: { left: 12, right: 36, top: 52, bottom: 28 },
     xAxis: cleanXAxis(WEEK_LABELS),

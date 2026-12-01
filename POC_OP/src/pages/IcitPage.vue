@@ -312,6 +312,15 @@ import { lerTipoPoc, salvarTipoPoc } from "@/lib/tipo-poc";
 import { lerFiltros, salvarFiltros } from "@/lib/filtros-salvos";
 import { metaRoleFrom } from "@/composables/useGoals";
 import { useLarguraGrafico, larguraRotulo } from "@/composables/useLarguraGrafico";
+import { tipRealizadoMeta } from "@/lib/tip-meta";
+
+/** Cartão do balão do ICIT: índice x meta de 80%. */
+function tipIcit(nome: string, valor: number, extra?: { funcao?: string; dica?: string }) {
+  return tipRealizadoMeta({
+    nome, funcao: extra?.funcao, realizado: valor, meta: ICIT_META, unidade: "%",
+    rotuloRealizado: "ICIT", rotuloMeta: "Meta ICIT", mostrarPct: false, dica: extra?.dica,
+  });
+}
 const equipeChart = ref<unknown>(null);
 const wEquipe = useLarguraGrafico(equipeChart);
 
@@ -747,9 +756,11 @@ function hBar(
     tooltip: {
       ...tooltipSkin("item"),
       formatter: (p: { name: string; value: number }) =>
-        tipHtml(p.name, [
-          { label: suffix === "%" ? "ICIT" : "Ocorrências", value: `${p.value}${suffix}`, color },
-        ], foot),
+        suffix === "%"
+          ? tipIcit(p.name, p.value, { dica: foot })
+          : tipHtml(p.name, [
+            { label: "Ocorrências", value: `${p.value}${suffix}`, color },
+          ], foot),
     },
     grid: { left: 12, right: 44, top: 8, bottom: 8, containLabel: true },
     xAxis: { type: "value" as const, max: maxVal, show: false, splitLine: { show: false } },
@@ -816,10 +827,10 @@ const chartMes = computed(() => {
       formatter: (params: { dataIndex: number }[]) => {
         const r = rows[params[0]?.dataIndex ?? -1];
         if (!r) return "";
-        return tipHtml(r.label, [
-          { label: "ICIT", value: `${r.value}%`, color: P.conf },
-          { label: "Checklists", value: fmtN(r.n) },
-        ], "Clique para abrir o recorte daquele mês");
+        return tipIcit(r.label, r.value, {
+          funcao: `${fmtN(r.n)} checklists no mês`,
+          dica: "Clique para abrir o recorte daquele mês",
+        });
       },
     },
     grid: { left: 8, right: 16, top: 32, bottom: 8 },
@@ -897,7 +908,7 @@ const chartBase = computed(() => {
     tooltip: {
       ...tooltipSkin("item"),
       formatter: (p: { name: string; value: number }) =>
-        tipHtml(nomeBase(p.name), [{ label: "ICIT", value: `${p.value}%`, color: P.conf }], "Clique para ver só esta base"),
+        tipIcit(nomeBase(p.name), p.value, { dica: "Clique para ver só esta base" }),
     },
     grid: { left: 8, right: 8, top: 36, bottom: 28 },
     xAxis: {
@@ -1056,9 +1067,7 @@ const chartEquipe = computed(() => {
     tooltip: {
       ...tooltipSkin("item"),
       formatter: (p: { name: string; value: number }) =>
-        tipHtml(p.name, [
-          { label: "ICIT", value: `${p.value}%`, color: p.value >= ICIT_META ? P.conf : P.abaixo },
-        ], "Clique para filtrar esta equipe"),
+        tipIcit(p.name, p.value, { dica: "Clique para filtrar esta equipe" }),
     },
     grid: { left: 12, right: 52, top: 4, bottom: 4, containLabel: true },
     xAxis: { type: "value" as const, max: 100, show: false, splitLine: { show: false } },
