@@ -7,7 +7,7 @@ export const chartInk = reactive({
   faint: "#94a3b8",
   split: "#e2e8f0",
   title: "#0f172a",
-  halo: "#ffffff",
+  halo: "#f5f7fb",
   ok: "#16a34a",
   okHi: "#22c55e",
   miss: "#be123c",
@@ -27,7 +27,7 @@ export function applyChartInk(dark: boolean) {
     chartInk.faint = "#cbd5e1";
     chartInk.split = "#64748b";
     chartInk.title = "#f8fafc";
-    chartInk.halo = "#11141b";
+    chartInk.halo = "#0b0d12";
     chartInk.ok = "#4ade80";
     chartInk.okHi = "#86efac";
     chartInk.miss = "#fb7185";
@@ -45,7 +45,7 @@ export function applyChartInk(dark: boolean) {
   chartInk.faint = "#94a3b8";
   chartInk.split = "#e2e8f0";
   chartInk.title = "#0f172a";
-  chartInk.halo = "#ffffff";
+  chartInk.halo = "#f5f7fb";
   chartInk.ok = "#16a34a";
   chartInk.okHi = "#22c55e";
   chartInk.miss = "#be123c";

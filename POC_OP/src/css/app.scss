@@ -54,7 +54,55 @@ body.body--dark .app-header {
   padding-top: 8px;
 }
 
-// ── Chart quadrants (equal height in a row) ───────────────────────────────────
+// ═══════════════════════════════════════════════════════════════════
+// CARDS — um único padrão para todos os relatórios
+// Todos têm borda fina, cantos de 16px, sombra suave em camadas e o mesmo hover.
+// ═══════════════════════════════════════════════════════════════════
+:root {
+  --card-radius: 16px;
+  --card-border: rgba(148, 163, 184, 0.30);
+  --card-shadow:
+    0 1px 2px rgba(15, 23, 42, 0.05),
+    0 10px 24px -12px rgba(15, 23, 42, 0.20);
+  --card-shadow-hover:
+    0 1px 2px rgba(15, 23, 42, 0.06),
+    0 18px 36px -14px rgba(122, 18, 37, 0.32);
+  --card-sheen: linear-gradient(180deg, rgba(255, 255, 255, 0) 0%, rgba(255, 255, 255, 0) 100%);
+}
+body.body--dark {
+  --card-border: rgba(255, 255, 255, 0.075);
+  --card-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.045),
+    0 14px 32px -12px rgba(0, 0, 0, 0.75);
+  --card-shadow-hover:
+    inset 0 1px 0 rgba(255, 255, 255, 0.07),
+    0 20px 40px -12px rgba(0, 0, 0, 0.85),
+    0 0 0 1px rgba(196, 33, 58, 0.30);
+  // brilho suave no topo: dá profundidade aos cards escuros
+  --card-sheen: linear-gradient(180deg, rgba(255, 255, 255, 0.016) 0%, rgba(255, 255, 255, 0) 55%);
+}
+
+.q-page .q-card,
+.q-page :is(.kpi-card, .page-card, .mini-card, .heat-card, .rp-card, .share-card, .ranking-card, .tc-card, .obs-table-card, .cm-meta-card, .icit-det__card),
+.dash-card,
+.cat-card,
+.chart-card {
+  border: 1px solid var(--card-border) !important;
+  border-radius: var(--card-radius) !important;
+  box-shadow: var(--card-shadow) !important;
+  background-image: var(--card-sheen) !important;
+  transition: box-shadow .25s ease, transform .25s ease, border-color .25s ease;
+}
+
+// Cards dentro de cards: sem sombra nem brilho (só o contorno), para não pesar
+.q-page .q-card .q-card,
+.q-page .q-card :is(.kpi-card, .page-card, .mini-card, .heat-card) {
+  box-shadow: none !important;
+  background-image: none !important;
+  border-radius: 12px !important;
+}
+
+// Cards de gráfico: mesma altura na linha; tooltips podem sair do card
 .chart-card,
 .dash-card,
 .cat-card {
@@ -62,19 +110,11 @@ body.body--dark .app-header {
   display: flex;
   flex-direction: column;
   overflow: visible;
-  border-radius: 16px !important;
-  border: 1px solid rgba(148, 163, 184, 0.22) !important;
-  box-shadow:
-    0 1px 2px rgba(15, 23, 42, 0.05),
-    0 12px 28px -12px rgba(15, 23, 42, 0.22) !important;
-  transition: box-shadow .25s ease, transform .25s ease;
-
-  &:hover {
-    box-shadow:
-      0 1px 2px rgba(15, 23, 42, 0.06),
-      0 18px 36px -14px rgba(122, 18, 37, 0.28) !important;
-  }
 }
+// Cards com faixa colorida ou conteúdo que encosta na borda precisam recortar nos cantos arredondados
+.q-page .kpi-card,
+.q-page .q-card.kpi-stat-card,
+.q-page .q-card.kpi-legend-card { overflow: hidden; }
 
 .chart-card > .q-card-section:last-child,
 .cat-card > .q-card-section:last-child {
@@ -83,27 +123,62 @@ body.body--dark .app-header {
   display: flex;
   flex-direction: column;
 }
-
 .chart-card:not(.chart-card--vertical) > .q-card-section.q-pb-none {
   min-height: 58px;
 }
 
-body.body--dark {
-  .chart-card,
-  .dash-card,
-  .cat-card {
-    border-color: rgba(148, 163, 184, 0.14) !important;
-    box-shadow:
-      0 1px 0 rgba(255, 255, 255, 0.04) inset,
-      0 14px 32px -10px rgba(0, 0, 0, 0.7) !important;
+// Hover só nos cards clicáveis ou de resumo: sobem um pouco e ganham brilho vinho
+.q-page .kpi-card:hover,
+.q-page .page-card:hover,
+.q-page .q-card.mini-card:hover,
+.q-page .chart-card:hover,
+.dash-card:hover,
+.cat-card:hover {
+  box-shadow: var(--card-shadow-hover) !important;
+}
+.q-page .kpi-card--click:hover,
+.q-page .page-card:hover { transform: translateY(-2px); }
 
-    &:hover {
-      box-shadow:
-        0 1px 0 rgba(255, 255, 255, 0.05) inset,
-        0 18px 40px -10px rgba(0, 0, 0, 0.8),
-        0 0 0 1px rgba(196, 33, 58, 0.25) !important;
-    }
-  }
+// Cartão selecionado (filtro por clique): destaque no contorno
+.q-page .q-card.kpi-card--on { border-color: #8B1C2B !important; }
+
+// ═══════════════════════════════════════════════════════════════════
+// ÁREA DO GRÁFICO — mesmo fundo "rebaixado" em todos os gráficos
+// Um painel levemente mais escuro (dark) ou cinza-gelo (claro) com trama de pontos discreta,
+// que separa o gráfico do cabeçalho do card e dá leitura profissional de painel de BI.
+// ═══════════════════════════════════════════════════════════════════
+:root {
+  --chart-bg-base: #f5f7fb;
+  --chart-bg:
+    radial-gradient(rgba(100, 116, 139, 0.16) 1px, transparent 1.3px) 0 0 / 22px 22px,
+    linear-gradient(180deg, #fafbfd 0%, #f2f5f9 100%);
+  --chart-border: rgba(148, 163, 184, 0.24);
+  --chart-inset: inset 0 1px 2px rgba(15, 23, 42, 0.05);
+}
+body.body--dark {
+  --chart-bg-base: #0b0d12;
+  --chart-bg:
+    radial-gradient(rgba(148, 163, 184, 0.085) 1px, transparent 1.3px) 0 0 / 22px 22px,
+    linear-gradient(180deg, #0e1118 0%, #0b0d12 100%);
+  --chart-border: rgba(255, 255, 255, 0.045);
+  --chart-inset: inset 0 1px 4px rgba(0, 0, 0, 0.35);
+}
+
+x-vue-echarts {
+  display: block;
+  background: var(--chart-bg);
+  border: 1px solid var(--chart-border);
+  border-radius: 12px;
+  box-shadow: var(--chart-inset);
+  overflow: hidden;
+}
+
+// Janelas (diálogos): mesmo raio dos cards
+.q-dialog .q-card { border-radius: var(--card-radius); }
+
+@media (prefers-reduced-motion: reduce) {
+  .q-page .kpi-card--click:hover,
+  .q-page .page-card:hover { transform: none; }
 }
 
 // ─── Tipografia padronizada ────────────────────────────────────────────────────
@@ -113,6 +188,38 @@ body.body--dark {
   line-height: 1.3;
   letter-spacing: -0.005em;
 }
+// Cabeçalho de card: mesmo título (15px/700, texto normal, à esquerda) e mesmo subtítulo (11px cinza) em todos os relatórios
+:root { --card-title: #1e293b; }
+body.body--dark { --card-title: #f1f5f9; }
+
+.heat-card-title,
+.heatmap-card-title,
+.table-card-title,
+.chart-card-title,
+.cat-title,
+.matriz-card-title,
+.chart-title,
+.dash-card__title {
+  font-size: 15px !important;
+  font-weight: 700 !important;
+  line-height: 1.3 !important;
+  letter-spacing: -0.005em !important;
+  text-transform: none !important;
+  text-align: left !important;
+  color: var(--card-title) !important;
+}
+.heat-card-sub,
+.heatmap-card-sub,
+.chart-caption,
+.cat-caption,
+.chart-card-head .chart-caption,
+.dash-card__sub {
+  font-size: 11px !important;
+  line-height: 1.35 !important;
+  text-align: left !important;
+  color: var(--poc-muted) !important;
+}
+
 // Números e datas alinhados em coluna
 .q-table td, .q-table th, .kpi-stat-value, .kpi-card__value { font-variant-numeric: tabular-nums; }
 

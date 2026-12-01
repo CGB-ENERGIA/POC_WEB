@@ -333,7 +333,7 @@ const lineOption = computed(() => {
   const splitLn  = isDark ? "rgba(255,255,255,0.06)"  : "#f1f5f9"
   const axisLn   = isDark ? "rgba(255,255,255,0.1)"   : "#e5e7eb"
   const lblColor = isDark ? "#94a3b8"                 : "#475569"
-  const dotBdr   = isDark ? "#11141b"                 : "#ffffff"
+  const dotBdr   = isDark ? "#0b0d12"                 : "#f5f7fb"
 
   const validVals = mesData.filter((v): v is number => v !== null && v > 0)
   const avg = validVals.length ? validVals.reduce((a, b) => a + b, 0) / validVals.length : 0
@@ -827,13 +827,12 @@ $red:    #dc2626;
 
 // ── Dark mode ─────────────────────────────────────────────────────────────────
 .body--dark {
-  .dash-page { background: #0f1117; }
+  .dash-page { background: #090b10; }
 
   .kpi-card,
   .dash-card,
   .page-card {
-    background: #1a1d27;
-    box-shadow: 0 1px 3px rgba(0,0,0,0.35);
+    background: #11141b;
   }
 
   .kpi-card__value,
