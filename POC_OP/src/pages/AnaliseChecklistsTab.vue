@@ -487,6 +487,7 @@
             @click="abrirEdicao(item)"
           />
           <q-btn
+            v-if="isAdmin"
             flat icon="mdi-delete-outline" label="Apagar"
             size="sm" color="negative"
             @click="abrirDelete(item)"
@@ -724,6 +725,7 @@ import {
 } from "@/lib/dashboard";
 import { carregarColaboradores, sugerirColaboradores, type ColaboradorSugestao } from "@/lib/colaboradores-geral";
 import { useAuth } from "@/composables/useAuth";
+import { usePapel } from "@/composables/usePapel";
 import { rotuloSemana, partesLocais, diaLocalISO, formatarDataHora } from "@/lib/semanas";
 import ComparacaoFotosDialog, { type CasoComparacao, type FotoAtual } from "@/components/ComparacaoFotosDialog.vue";
 import AuditoriaFotosDialog from "@/components/AuditoriaFotosDialog.vue";
@@ -741,6 +743,7 @@ const R2_PUBLIC_BASE = (import.meta.env.VITE_R2_PUBLIC_BASE_URL as string ?? "")
 
 const $q = useQuasar();
 const { user } = useAuth();
+const { isAdmin } = usePapel();
 function nomeAnalista(): string {
   return (user.value?.user_metadata?.name as string | undefined)
     ?? user.value?.email
@@ -1520,6 +1523,7 @@ const deleteDialog = reactive({
 });
 
 function abrirDelete(item: ChecklistParaAnalise) {
+  if (!isAdmin.value) return;
   deleteDialog.item = item;
   deleteDialog.error = null;
   deleteDialog.open = true;

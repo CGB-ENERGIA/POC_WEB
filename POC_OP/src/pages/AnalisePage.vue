@@ -198,6 +198,7 @@
               @click="abrirEdicao(item)"
             />
             <q-btn
+              v-if="isAdmin"
               flat icon="mdi-delete-outline" label="Apagar"
               size="sm" color="negative"
               class="q-ml-auto"
@@ -328,10 +329,12 @@ import {
 } from "@/lib/dashboard";
 import { supabase } from "@/lib/supabase";
 import { useAuth } from "@/composables/useAuth";
+import { usePapel } from "@/composables/usePapel";
 import AnaliseChecklistsTab from "@/pages/AnaliseChecklistsTab.vue";
 
 const $q = useQuasar();
 const { user } = useAuth();
+const { isAdmin } = usePapel();
 const abaAtiva = ref<"checklists" | "resolucoes">("checklists");
 const checklistsTabRef = ref<InstanceType<typeof AnaliseChecklistsTab> | null>(null);
 
@@ -586,6 +589,7 @@ const deleteDialog = reactive({
 });
 
 function abrirDelete(item: ItemAnalise) {
+  if (!isAdmin.value) return;
   deleteDialog.item = item;
   deleteDialog.error = null;
   deleteDialog.open = true;

@@ -64,7 +64,7 @@ export default defineRouter((/* { store, ssrContext } */) => {
     const email = data.session.user.email;
 
     if (!ehAdmin(email)) {
-      const profile = await getProfile(data.session.user.id);
+      const profile = await getProfile(data.session.user.id, data.session.user.app_metadata);
 
       // Força troca de senha antes de qualquer outra página
       if (profile.mustChangePassword && to.path !== "/alterar-senha") {

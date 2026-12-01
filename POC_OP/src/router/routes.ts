@@ -25,8 +25,8 @@ const routes: RouteRecordRaw[] = [
       { path: "mapa-calor-mensal",     component: () => import("@/pages/MapaCalorMensal.vue")           },
       { path: "matriz-responsabilidade", component: () => import("@/pages/MatrizResponsabilidade.vue")  },
       { path: "banco-inconformidades",   component: () => import("@/pages/BancoInconformidades.vue")      },
-      { path: "analise-nc",              component: () => import("@/pages/AnalisePage.vue")               },
-      { path: "config-metas",           component: () => import("@/pages/ConfigMetas.vue")             },
+      { path: "analise-nc",              component: () => import("@/pages/AnalisePage.vue"),       meta: { requiresAdmin: true } },
+      { path: "config-metas",           component: () => import("@/pages/ConfigMetas.vue"),      meta: { requiresAdmin: true } },
       { path: "aprovacoes",             component: () => import("@/pages/AprovacoesPage.vue"),    meta: { requiresAdmin: true } },
       { path: "cadastro-pwa",           component: () => import("@/pages/CadastroPwaPage.vue"),  meta: { requiresAdmin: true } },
       // Só os administradores mestres (lista de e-mails em lib/admins.ts), não o papel "admin"

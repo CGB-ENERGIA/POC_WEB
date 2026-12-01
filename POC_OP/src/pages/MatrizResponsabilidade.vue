@@ -582,6 +582,7 @@ import {
   type ResolucaoRow, fetchCoordenadorPorEquipe, coordenadorDaEquipe, foldName,
 } from "@/lib/dashboard";
 import { useAuth } from "@/composables/useAuth";
+import { usePapel } from "@/composables/usePapel";
 
 // ─── R2 upload ────────────────────────────────────────────────────────────────
 const R2_UPLOAD_URL = (import.meta.env.VITE_R2_UPLOAD_URL as string ?? "").replace(/\/$/, "");
@@ -964,6 +965,7 @@ function abrirDetalhe(sub: SubRow, nc: NcRow) {
 
 // ─── Auth ─────────────────────────────────────────────────────────────────────
 const { user } = useAuth();
+const { isEditor } = usePapel();
 
 // ─── Form de resolução ────────────────────────────────────────────────────────
 const fotoInput = ref<HTMLInputElement | null>(null);
@@ -1001,6 +1003,10 @@ function cancelarOuFechar() {
 
 async function resolverNc() {
   if (!detalhe.value || !user.value?.email) return;
+  if (!isEditor.value) {
+    resolverForm.error = "Seu perfil permite apenas visualizar.";
+    return;
+  }
   resolverForm.saving = true;
   resolverForm.error = null;
   try {

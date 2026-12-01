@@ -99,7 +99,7 @@
             Administração
           </q-item-label>
           <EssentialLink
-            v-for="link in restrictedLinks"
+            v-for="link in restrictedLinks.filter(l => isFullAdmin || !l.adminOnly)"
             :key="link.label"
             v-bind="link"
           />
@@ -201,7 +201,7 @@ const role = ref<Role | null>(null);
 watch(
   user,
   async (u) => {
-    role.value = u && !ehAdmin(u.email) ? await getRole(u.id) : null;
+    role.value = u && !ehAdmin(u.email) ? await getRole(u.id, u.app_metadata) : null;
   },
   { immediate: true }
 );
@@ -299,16 +299,18 @@ const linksList: EssentialLinkProps[] = [
 ];
 
 // Páginas de gestão/escrita — ocultas para o papel "member" (somente visões).
-const restrictedLinks: EssentialLinkProps[] = [
+const restrictedLinks: (EssentialLinkProps & { adminOnly?: boolean })[] = [
   {
     label: "Validação",
     icon: "mdi-clipboard-check",
-    link: "/analise-nc"
+    link: "/analise-nc",
+    adminOnly: true
   },
   {
     label: "Configurar Metas",
     icon: "mdi-bullseye-arrow",
-    link: "/config-metas"
+    link: "/config-metas",
+    adminOnly: true
   }
 ];
 
