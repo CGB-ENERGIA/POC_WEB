@@ -1351,14 +1351,29 @@ function rotuloLinhaSemana(data: number[], i: number): {
 // ─── Evolução Semanal ────────────────────────────────────────────────────────
 const lineWeekly = computed(() => {
   const weekData = [1, 2, 3, 4].map(s => bySemana.value[s] ?? 0);
-  const temVale = weekData.some((_, i) => rotuloLinhaSemana(weekData, i).position === "bottom");
   // Meta de cada semana (muda de uma semana para outra)
   const metas = metaPorSemana.value;
   const topo = Math.max(...weekData, ...metas, 1);
   const maxY = topo * 1.18;
-  const altPlot = 260 - (52 + (temVale ? 44 : 32)); // altura aproximada da área do gráfico em px
-  const pxPorUnidade = altPlot / maxY;
   const SEMANAS = ["1ª Semana", "2ª Semana", "3ª Semana", "4ª Semana"];
+
+  // Posição dos números: o do realizado e o da meta sempre ficam em lados opostos do traço quando estão próximos,
+  // para nunca se sobrepor. (px aproximado: 260px de gráfico menos as margens.)
+  const pxPorUnidade = (260 - 52 - 44) / maxY;
+  const lados = weekData.map((v, i) => {
+    const m = metas[i] ?? 0;
+    const dPx = (m - v) * pxPorUnidade; // > 0: meta acima do realizado
+    const perto = m > 0 && Math.abs(dPx) < 38;
+    const base = rotuloLinhaSemana(weekData, i);
+    if (perto && dPx > 0) {
+      return { real: { position: "bottom" as const, distance: 16, offset: [0, 0] as [number, number] }, meta: "top" as const };
+    }
+    if (perto) {
+      return { real: { position: "top" as const, distance: 18, offset: [0, 0] as [number, number] }, meta: "bottom" as const };
+    }
+    return { real: base, meta: "top" as const };
+  });
+  const temVale = lados.some((l) => l.real.position === "bottom" || l.meta === "bottom");
   return {
     tooltip: {
       ...tooltipSkin("axis"),
@@ -1380,7 +1395,7 @@ const lineWeekly = computed(() => {
     series: [{
       type: "line" as const,
       data: weekData.map((v, i) => {
-        const rotulo = rotuloLinhaSemana(weekData, i);
+        const rotulo = lados[i]!.real;
         return {
           value: v,
           itemStyle: { opacity: semanasNum.value.includes(i + 1) ? 1 : 0.35 },
@@ -1415,19 +1430,13 @@ const lineWeekly = computed(() => {
       type: "scatter" as const,
       silent: true,
       symbol: "rect",
-      symbolSize: [30, 5],
+      symbolSize: [44, 6],
       itemStyle: { color: "transparent", borderWidth: 0 },
       z: 10,
-      data: metas.map((m, i) => {
-        const v = weekData[i] ?? 0;
-        // número da meta acima do traço; se o ponto do realizado estiver logo acima/abaixo, o número muda de lado
-        const baixo = m < v && (v - m) * pxPorUnidade < 30;
-        const alto = m >= v && (m - v) * pxPorUnidade < 24;
-        return {
-          value: [SEMANAS[i]!, m],
-          label: { position: baixo ? ("bottom" as const) : ("top" as const), distance: alto ? 24 : 8 },
-        };
-      }),
+      data: metas.map((m, i) => ({
+        value: [SEMANAS[i]!, m],
+        label: { position: lados[i]!.meta, distance: 10 },
+      })),
       label: rotuloValor({
         show: true,
         color: chartInk.meta,
@@ -1447,8 +1456,8 @@ const lineWeekly = computed(() => {
         const [cx, cy] = api.coord([api.value(0), api.value(1)]) as [number, number];
         return {
           type: "line",
-          shape: { x1: cx - 16, y1: cy, x2: cx + 16, y2: cy },
-          style: { stroke: chartInk.meta, lineWidth: 2, shadowColor: chartInk.metaHalo, shadowBlur: 3 },
+          shape: { x1: cx - 22, y1: cy, x2: cx + 22, y2: cy },
+          style: { stroke: chartInk.meta, lineWidth: 3, lineCap: "round", shadowColor: chartInk.metaHalo, shadowBlur: 4 },
         };
       },
     }],
