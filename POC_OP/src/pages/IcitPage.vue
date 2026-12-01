@@ -300,7 +300,7 @@ import {
   DataZoomComponent
 } from "echarts/components";
 import VChart from "vue-echarts";
-import { chartInk } from "@/lib/chart-ink";
+import { chartInk, withAlpha } from "@/lib/chart-ink";
 import { useChecklistData, fmtPct, fmtN } from "@/composables/useChecklistData";
 import { ocorrenciasTz } from "@/lib/tolerancia-zero";
 import { rotuloSemana } from "@/lib/semanas";
@@ -473,8 +473,9 @@ type EcClick = {
 
 function onMesClick(p: EcClick) {
   if (p.componentType && p.componentType !== "series") return;
-  const mes = mesesDoAno.value[p.dataIndex ?? -1]?.mes ?? 0;
-  if (mes < 1 || mes > 12) return;
+  // o gráfico tem sempre os 12 meses: a posição é o mês - 1; mês sem checklist não abre recorte
+  const mes = (p.dataIndex ?? -1) + 1;
+  if (mes < 1 || mes > 12 || !mesesDoAno.value.some((r) => r.mes === mes)) return;
   filters.mes = alternarMinimo(filters.mes, String(mes), eventoDe(p));
 }
 
@@ -799,15 +800,19 @@ const mesesDoAno = computed(() => {
 });
 
 const chartMes = computed(() => {
-  const rows = mesesDoAno.value;
-  const vals = rows.map((r) => r.value);
+  // Mesmo visual do "Comportamento de Desvio Mensal": os 12 meses no eixo (jan, fev, mar…), linha com área e números em cima.
+  // Mês sem checklist fica sem ponto (a linha não despenca para zero).
+  const porMes = new Map(mesesDoAno.value.map((r) => [r.mes, r]));
+  const rows = meses.map((m) => porMes.get(m.value) ?? null);
+  const vals = rows.flatMap((r) => (r ? [r.value] : []));
   const minV = Math.min(...vals, 100);
   const maxV = Math.max(...vals, 0);
+  const cor = chartInk.faint;
   return {
     tooltip: {
-      ...tooltipSkin("item"),
-      formatter: (p: { dataIndex: number }) => {
-        const r = rows[p.dataIndex];
+      ...tooltipSkin("axis"),
+      formatter: (params: { dataIndex: number }[]) => {
+        const r = rows[params[0]?.dataIndex ?? -1];
         if (!r) return "";
         return tipHtml(r.label, [
           { label: "ICIT", value: `${r.value}%`, color: P.conf },
@@ -815,44 +820,60 @@ const chartMes = computed(() => {
         ], "Clique para abrir o recorte daquele mês");
       },
     },
-    grid: { left: 28, right: 28, top: 40, bottom: 30 },
+    grid: { left: 8, right: 16, top: 32, bottom: 8 },
     xAxis: {
       type: "category" as const,
-      data: rows.map((r) => r.label),
-      boundaryGap: true,
-      axisLine: { show: false }, axisTick: { show: false },
-      axisLabel: { color: P.inconf, fontWeight: "bold" as const, fontSize: 11, interval: 0 },
+      data: meses.map((m) => m.label),
+      axisLine: { lineStyle: { color: chartInk.split } },
+      axisTick: { show: false },
+      axisLabel: { color: chartInk.muted, fontSize: 11, interval: 0 },
     },
-    yAxis: { type: "value" as const, show: false, splitLine: { show: false }, min: Math.max(0, minV - 14), max: Math.min(110, maxV + 12) },
+    yAxis: {
+      type: "value" as const,
+      show: false,
+      splitLine: { show: false },
+      min: Math.max(0, minV - 14),
+      max: Math.min(110, maxV + 12),
+    },
     series: [{
       type: "line" as const,
       cursor: "pointer",
-      symbol: "circle",
-      lineStyle: { color: chartInk.muted, width: 3 },
       data: rows.map((r, i) => {
-        const ant = i > 0 ? rows[i - 1]!.value : null;
-        const prox = i < rows.length - 1 ? rows[i + 1]!.value : null;
-        // Vale (abaixo do mês anterior e não acima do próximo) leva o rótulo embaixo, como no BI.
-        const vale = ant !== null && r.value < ant && (prox === null || r.value <= prox);
-        const sel = marcado(filters.mes, String(r.mes));
+        if (!r) return null;
+        const filtrado = ativo(filters.mes);
+        const sel = filtrado && marcado(filters.mes, String(i + 1));
+        const apagado = filtrado && !sel;
         return {
           value: r.value,
-          symbolSize: sel ? 15 : 11,
-          itemStyle: {
-            color: r.value < ICIT_META ? (sel ? "#b45309" : P.abaixo) : sel ? "#166534" : "#35b00f",
-            borderColor: chartInk.halo, borderWidth: 2,
-          },
-          label: { position: vale ? ("bottom" as const) : ("top" as const) },
+          // só o ponto esmaece; o número continua legível e o mês escolhido ganha destaque
+          itemStyle: apagado ? { color: withAlpha(cor, 0.35) } : undefined,
+          label: sel
+            ? { color: chartInk.title, fontSize: 13, fontWeight: "bold" as const }
+            : { color: chartInk.axis, fontSize: 11, fontWeight: "bold" as const },
         };
       }),
+      smooth: false,
+      symbol: "circle",
+      symbolSize: 7,
+      lineStyle: { color: cor, width: 3 },
+      itemStyle: { color: cor, borderColor: chartInk.halo, borderWidth: 2 },
       label: {
         show: true,
-        fontSize: 11, fontWeight: "bold" as const, color: chartInk.axis,
-        backgroundColor: "rgba(148,163,184,.22)", borderRadius: 4, padding: [2, 6],
-        distance: 10,
-        formatter: (p: { value: number }) => `${p.value}%`,
+        position: "top" as const,
+        fontSize: 11,
+        fontWeight: "bold" as const,
+        color: chartInk.axis,
+        formatter: (p: { value: number | null }) => (p.value ? `${p.value}%` : ""),
       },
-      emphasis: { scale: true },
+      areaStyle: {
+        color: {
+          type: "linear" as const, x: 0, y: 0, x2: 0, y2: 1,
+          colorStops: [
+            { offset: 0, color: withAlpha(cor, 0.22) },
+            { offset: 1, color: withAlpha(cor, 0) },
+          ],
+        },
+      },
     }],
   };
 });
