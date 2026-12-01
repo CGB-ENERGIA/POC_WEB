@@ -1351,7 +1351,6 @@ function rotuloLinhaSemana(data: number[], i: number): {
 // ─── Evolução Semanal ────────────────────────────────────────────────────────
 const lineWeekly = computed(() => {
   const weekData = [1, 2, 3, 4].map(s => bySemana.value[s] ?? 0);
-  const weekAvg = Math.round(weekData.reduce((a, b) => a + b, 0) / Math.max(weekData.filter(Boolean).length, 1));
   const temVale = weekData.some((_, i) => rotuloLinhaSemana(weekData, i).position === "bottom");
   // Meta de cada semana (muda de uma semana para outra)
   const metas = metaPorSemana.value;
@@ -1375,8 +1374,7 @@ const lineWeekly = computed(() => {
         ], "Clique para abrir esta semana");
       },
     },
-    // right maior: o rótulo "Média: N" fica à direita do fim da linha, dentro do gráfico (antes era cortado: "Médi")
-    grid: { left: 12, right: 84, top: 52, bottom: temVale ? 44 : 32 },
+    grid: { left: 12, right: 28, top: 52, bottom: temVale ? 44 : 32 },
     xAxis: { ...cleanXAxis(["1ª Semana","2ª Semana","3ª Semana","4ª Semana"]), axisLine: { show: false } },
     yAxis: { ...silentYAxis, min: 0, max: maxY },
     series: [{
@@ -1410,22 +1408,6 @@ const lineWeekly = computed(() => {
         textBorderWidth: 3,
         formatter: (p: { value: number }) => String(p.value),
       },
-      markLine: {
-        silent: true,
-        symbol: "none",
-        lineStyle: { color: C.l1, type: "dashed" as const, width: 1.5 },
-        label: {
-          position: "end" as const,
-          distance: 6,
-          fontSize: 11,
-          fontWeight: "bold" as const,
-          color: chartInk.axis,
-        },
-        data: [
-          // a linha fica exatamente no valor escrito no rótulo (média das semanas com observação)
-          { yAxis: weekAvg, label: { formatter: `Média: ${weekAvg}` } },
-        ]
-      }
     },
     // Meta de cada semana: traço + número, igual à meta dos observadores
     {
