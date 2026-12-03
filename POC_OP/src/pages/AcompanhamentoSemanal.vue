@@ -318,7 +318,7 @@
             </div>
           </q-card-section>
           <q-card-actions align="right" class="q-pa-md">
-            <q-btn flat no-caps icon="mdi-download" label="Baixar" :disable="!imagens.length" @click="baixarImagens" />
+            <q-btn flat no-caps icon="mdi-download" label="Baixar" :disable="!imagens.length" :loading="baixandoImg" @click="baixarImagens" />
             <q-btn
               unelevated no-caps color="positive" icon="mdi-share-variant"
               :label="imagens.length > 1 ? `Compartilhar (${imagens.length} imagens)` : 'Compartilhar'"
@@ -936,15 +936,30 @@ async function abrirCompartilhar() {
   await gerarImagens();
 }
 
-function baixarImagens() {
-  imagens.value.forEach((im) => {
-    const a = document.createElement("a");
-    a.href = im.url;
-    a.download = im.nome;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-  });
+const baixandoImg = ref(false);
+
+/**
+ * Baixa uma imagem por vez, com intervalo: o Chrome descarta os downloads que passam de ~10 numa rajada
+ * (com muitos coordenadores, os últimos da lista, como a Rafaela, não chegavam).
+ */
+async function baixarImagens() {
+  if (baixandoImg.value) return;
+  baixandoImg.value = true;
+  try {
+    const lista = [...imagens.value];
+    for (let i = 0; i < lista.length; i++) {
+      if (!compartilharAberto.value) break; // janela fechada: as imagens já foram liberadas
+      const a = document.createElement("a");
+      a.href = lista[i]!.url;
+      a.download = lista[i]!.nome;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      if (i < lista.length - 1) await new Promise((r) => window.setTimeout(r, 500));
+    }
+  } finally {
+    baixandoImg.value = false;
+  }
 }
 
 async function compartilharImagens() {
@@ -960,7 +975,7 @@ async function compartilharImagens() {
     return;
   }
   // Navegador sem compartilhamento de arquivos (comum no computador): baixa para anexar no WhatsApp
-  baixarImagens();
+  await baixarImagens();
   $q.notify({
     type: "info",
     message: "Imagem baixada. Anexe no WhatsApp (ou use Copiar e cole na conversa).",
