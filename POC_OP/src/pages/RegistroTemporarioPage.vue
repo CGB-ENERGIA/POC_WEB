@@ -19,7 +19,7 @@
         <q-btn v-if="ehMestre" flat no-caps icon="mdi-account-key-outline" label="Vincular contas" @click="vinculosAbertos = true" />
         <q-btn flat no-caps icon="mdi-refresh" label="Atualizar" :loading="carregando" @click="carregar" />
         <q-btn
-          unelevated no-caps color="primary" icon="mdi-download-multiple"
+          v-if="!semVinculo" unelevated no-caps color="primary" icon="mdi-download-multiple"
           :label="rotuloBaixarTudo" :disable="!filtradas.length"
           @click="baixar(filtradas, dia ? `dia-${dia}` : 'todas')"
         />
@@ -33,7 +33,7 @@
 
     <template v-else-if="!carregando || fotos.length">
       <!-- Filtros -->
-      <div class="rt-filtros">
+      <div v-if="!semVinculo" class="rt-filtros">
         <q-input
           v-if="ehMestre" v-model="busca" dense outlined clearable debounce="200"
           placeholder="Buscar pessoa por nome ou matrícula" class="rt-filtros__busca" aria-label="Buscar pessoa"
@@ -497,6 +497,7 @@ async function baixarUma(f: Foto) {
 
 function somaBytes(lista: Foto[]) { return lista.reduce((s, f) => s + f.tamanho, 0); }
 function tamanhoTexto(bytes: number) {
+  if (!bytes) return "0 MB";
   const mb = bytes / (1024 * 1024);
   return mb >= 1024 ? `${(mb / 1024).toFixed(1).replace(".", ",")} GB` : `${Math.max(mb, 0.1).toFixed(mb < 10 ? 1 : 0).replace(".", ",")} MB`;
 }
