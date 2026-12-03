@@ -28,7 +28,7 @@ const TITULOS: Record<string, string> = {
   "/config-metas": "Configurar Metas",
   "/aprovacoes": "Acessos",
   "/cadastro-pwa": "Banco de Dados PWA",
-  "/lixeira-fotos": "Lixeira de Fotos",
+  "/registro-temporario": "Registro Temporário",
   "/login": "Entrar",
 };
 

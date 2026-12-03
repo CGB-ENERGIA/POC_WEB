@@ -29,6 +29,7 @@ const MEMBER_ALLOWED_PATHS = new Set([
   "mapa-calor-mensal",
   "matriz-responsabilidade",
   "banco-inconformidades",
+  "registro-temporario",
 ]);
 
 /*
@@ -73,9 +74,6 @@ export default defineRouter((/* { store, ssrContext } */) => {
 
       // Sem isso, member com troca pendente entra em loop "/" <-> "/alterar-senha"
       if (to.path === "/alterar-senha") return true;
-
-      // Lixeira de fotos: só os administradores mestres
-      if (to.meta.requiresMasterAdmin) return "/";
 
       // Usuários com role "admin" têm acesso às rotas administrativas
       if (to.meta.requiresAdmin && profile.role !== "admin") return "/";

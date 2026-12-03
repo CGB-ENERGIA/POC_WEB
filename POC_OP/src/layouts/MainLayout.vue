@@ -115,12 +115,6 @@
             icon="mdi-database-edit-outline"
             link="/cadastro-pwa"
           />
-          <EssentialLink
-            v-if="isAdmin"
-            label="Lixeira de Fotos"
-            icon="mdi-delete-restore"
-            link="/lixeira-fotos"
-          />
         </template>
       </q-list>
 
@@ -295,6 +289,11 @@ const linksList: EssentialLinkProps[] = [
     label: "Banco de Inconformidades",
     icon: "mdi-database-alert",
     link: "/banco-inconformidades"
+  },
+  {
+    label: "Registro Temporário",
+    icon: "mdi-folder-clock-outline",
+    link: "/registro-temporario"
   }
 ];
 

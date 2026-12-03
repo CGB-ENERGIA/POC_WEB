@@ -29,8 +29,9 @@ const routes: RouteRecordRaw[] = [
       { path: "config-metas",           component: () => import("@/pages/ConfigMetas.vue"),      meta: { requiresAdmin: true } },
       { path: "aprovacoes",             component: () => import("@/pages/AprovacoesPage.vue"),    meta: { requiresAdmin: true } },
       { path: "cadastro-pwa",           component: () => import("@/pages/CadastroPwaPage.vue"),  meta: { requiresAdmin: true } },
-      // Só os administradores mestres (lista de e-mails em lib/admins.ts), não o papel "admin"
-      { path: "lixeira-fotos",          component: () => import("@/pages/LixeiraFotosPage.vue"), meta: { requiresMasterAdmin: true } },
+      // Fotos do app que passaram de 24 h (7 dias para baixar). Aberta a todos os logados.
+      { path: "registro-temporario",    component: () => import("@/pages/RegistroTemporarioPage.vue") },
+      { path: "lixeira-fotos",          redirect: "/registro-temporario" }, // endereço antigo
       { path: "second", component: () => import("@/pages/SecondPage.vue") }
     ]
   },
