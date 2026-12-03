@@ -10,12 +10,13 @@
           Registro Temporário
         </div>
         <div class="rt-sub">
-          Fotos do app que passaram de 24 horas e saíram dos celulares. Ficam disponíveis para baixar por 7 dias e
+          {{ ehMestre ? "Fotos do app" : "Suas fotos do app" }} que passaram de 24 horas e saíram dos celulares. Ficam disponíveis para baixar por 7 dias e
           depois são apagadas de vez.
           <template v-if="ehMestre"><b>Devolver ao celular</b> põe a foto de volta na galeria do app por mais 24 horas.</template>
         </div>
       </div>
       <div class="rt-head__btns">
+        <q-btn v-if="ehMestre" flat no-caps icon="mdi-account-key-outline" label="Vincular contas" @click="vinculosAbertos = true" />
         <q-btn flat no-caps icon="mdi-refresh" label="Atualizar" :loading="carregando" @click="carregar" />
         <q-btn
           unelevated no-caps color="primary" icon="mdi-download-multiple"
@@ -34,7 +35,7 @@
       <!-- Filtros -->
       <div class="rt-filtros">
         <q-input
-          v-model="busca" dense outlined clearable debounce="200"
+          v-if="ehMestre" v-model="busca" dense outlined clearable debounce="200"
           placeholder="Buscar pessoa por nome ou matrícula" class="rt-filtros__busca" aria-label="Buscar pessoa"
         >
           <template #prepend><q-icon name="mdi-magnify" /></template>
@@ -47,21 +48,28 @@
         </q-select>
         <div class="rt-resumo">
           <b>{{ filtradas.length.toLocaleString("pt-BR") }}</b> foto{{ filtradas.length === 1 ? "" : "s" }}
-          · <b>{{ pessoas.length }}</b> pessoa{{ pessoas.length === 1 ? "" : "s" }}
+          <template v-if="mostrarLista">· <b>{{ pessoas.length }}</b> pessoa{{ pessoas.length === 1 ? "" : "s" }}</template>
           · {{ tamanhoTexto(somaBytes(filtradas)) }}
         </div>
       </div>
 
+      <!-- Conta sem matrícula ligada -->
+      <div v-if="semVinculo" class="rt-vazio">
+        <q-icon name="mdi-account-key-outline" size="56px" />
+        <div class="rt-vazio__t">Sua conta ainda não está ligada a uma matrícula</div>
+        <div class="rt-vazio__s">Peça a um administrador (Italo ou Marcus) para fazer o vínculo. Depois disso suas fotos aparecem aqui.</div>
+      </div>
+
       <!-- Vazio -->
-      <div v-if="!pessoas.length" class="rt-vazio">
+      <div v-else-if="!pessoas.length" class="rt-vazio">
         <q-icon name="mdi-folder-open-outline" size="56px" />
         <div class="rt-vazio__t">{{ busca || dia ? "Nada encontrado com esse filtro" : "Nenhuma foto no registro temporário" }}</div>
         <div class="rt-vazio__s">As fotos aparecem aqui depois de passarem 24 horas nos celulares e ficam por 7 dias.</div>
       </div>
 
-      <div v-else class="rt-colunas">
+      <div v-else class="rt-colunas" :class="{ 'rt-colunas--uma': !mostrarLista }">
         <!-- Pessoas -->
-        <nav v-show="!telaEstreita || !pessoaAtual" class="rt-pessoas" aria-label="Pessoas">
+        <nav v-if="mostrarLista" v-show="!telaEstreita || !pessoaAtual" class="rt-pessoas" aria-label="Pessoas">
           <button
             v-for="p in pessoas" :key="p.matricula" type="button"
             class="rt-pessoa" :class="{ 'rt-pessoa--on': pessoaAtual?.matricula === p.matricula }"
@@ -79,7 +87,7 @@
         <!-- Fotos da pessoa -->
         <section v-if="pessoaAtual" class="rt-detalhe">
           <header class="rt-detalhe__head">
-            <q-btn v-if="telaEstreita" flat dense no-caps icon="mdi-arrow-left" label="Pessoas" @click="matriculaEscolhida = null" />
+            <q-btn v-if="telaEstreita && mostrarLista" flat dense no-caps icon="mdi-arrow-left" label="Pessoas" @click="matriculaEscolhida = null" />
             <div class="rt-detalhe__quem">
               <h2 class="rt-detalhe__nome">{{ pessoaAtual.nome }}</h2>
               <div class="rt-detalhe__mat">
@@ -142,6 +150,8 @@
       </div>
     </template>
 
+    <VinculoContasDialog v-if="ehMestre" v-model="vinculosAbertos" :pessoas="pessoasParaVinculo" />
+
     <!-- Ações da seleção -->
     <transition name="rt-slide">
       <div v-if="selecionadas.size" class="rt-acoes">
@@ -200,7 +210,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, reactive, ref, watch } from "vue";
+import { computed, onMounted, onUnmounted, reactive, ref, shallowRef, watch } from "vue";
 import { useQuasar } from "quasar";
 import { supabase, supabaseUrl } from "@/lib/supabase";
 import { allPages, normMatricula } from "@/lib/dashboard";
@@ -208,10 +218,11 @@ import { useAuth } from "@/composables/useAuth";
 import { ehAdmin } from "@/lib/admins";
 import { BUCKET_GALERIA, LIXEIRA_MS, tiradaDoId, vencimento } from "@/lib/validade-foto";
 import { ZipSemCompressao, dividirEmPartes } from "@/lib/zip";
+import VinculoContasDialog from "@/components/VinculoContasDialog.vue";
 
 const $q = useQuasar();
 const { user } = useAuth();
-/** Todos os logados veem e baixam; devolver ao celular é só dos administradores mestres (o banco também exige). */
+/** Cada um vê e baixa só as próprias fotos; os administradores mestres veem todas e devolvem ao celular (o banco exige). */
 const ehMestre = computed(() => ehAdmin(user.value?.email));
 
 const DIA_MS = 24 * 60 * 60 * 1000;
@@ -240,6 +251,10 @@ const fotos = ref<Foto[]>([]);
 const busca = ref<string | null>("");
 const dia = ref<string | null>(null);
 const matriculaEscolhida = ref<string | null>(null);
+const nomes = shallowRef(new Map<string, string>());
+/** Matrículas ligadas à conta logada (do portal ou do vínculo cadastrado). */
+const minhas = ref<string[]>([]);
+const vinculosAbertos = ref(false);
 const selecionadas = ref(new Set<string>());
 const ampliada = ref<Foto | null>(null);
 const ampliadaAberta = computed({
@@ -294,12 +309,16 @@ async function carregar() {
   carregando.value = true;
   erro.value = null;
   try {
-    const [objs, cfg, libs, nomes] = await Promise.all([
+    const [objs, cfg, libs, mapaNomes, proprias] = await Promise.all([
       todasAsFotosDaNuvem(),
       supabase.from("galeria_validade_config" as never).select("inicio").maybeSingle(),
       supabase.from("galeria_liberacoes" as never).select("foto_id,valida_ate"),
       nomesPorMatricula(),
+      supabase.rpc("minhas_matriculas" as never),
     ]);
+    if (proprias.error) throw proprias.error;
+    minhas.value = (proprias.data ?? []) as unknown as string[];
+    nomes.value = mapaNomes;
     if (cfg.error || !cfg.data) throw new Error("configuração da validade das fotos indisponível");
     const inicio = new Date((cfg.data as { inicio: string }).inicio).getTime();
     const liberadas = new Map(
@@ -317,7 +336,7 @@ async function carregar() {
           : agora.value < apagaEm ? "lixeira" : "expirada";
       return {
         nome: o.nome, matricula: o.matricula, fotoId: o.foto_id,
-        nomePessoa: nomes.get(normMatricula(o.matricula)) ?? `Matrícula ${o.matricula}`,
+        nomePessoa: mapaNomes.get(normMatricula(o.matricula)) ?? `Matrícula ${o.matricula}`,
         url: urlPublica(o.nome), tamanho: Number(o.tamanho) || 0, tirada, vence, apagaEm, estado,
       };
     });
@@ -387,10 +406,30 @@ const pessoas = computed(() => {
   return [...mapa.values()].sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
 });
 
+/** A lista de pessoas só faz sentido para quem vê mais de uma. */
+const mostrarLista = computed(() => ehMestre.value || pessoas.value.length > 1);
+const semVinculo = computed(() => !ehMestre.value && !carregando.value && !minhas.value.length);
+
 /** No computador a primeira pessoa já aparece aberta; no celular, escolhe-se na lista. */
 const pessoaAtual = computed(() =>
   pessoas.value.find((p) => p.matricula === matriculaEscolhida.value)
-  ?? (telaEstreita.value ? null : pessoas.value[0] ?? null));
+  ?? (telaEstreita.value && mostrarLista.value ? null : pessoas.value[0] ?? null));
+
+/** Quem pode ser ligado a uma conta: todos do cadastro e quem tem foto, com a quantidade de fotos. */
+const pessoasParaVinculo = computed(() => {
+  const quantas = new Map<string, number>();
+  const comoNaPasta = new Map<string, string>();
+  for (const f of visiveis.value) {
+    const k = normMatricula(f.matricula);
+    quantas.set(k, (quantas.get(k) ?? 0) + 1);
+    comoNaPasta.set(k, f.matricula);
+  }
+  return [...new Set([...nomes.value.keys(), ...quantas.keys()])].filter(Boolean).map((k) => ({
+    matricula: comoNaPasta.get(k) ?? k,
+    nome: nomes.value.get(k) ?? `Matrícula ${comoNaPasta.get(k) ?? k}`,
+    fotos: quantas.get(k) ?? 0,
+  }));
+});
 
 const diasDaPessoa = computed(() => {
   const mapa = new Map<string, Foto[]>();
@@ -620,6 +659,7 @@ $linha: rgba(148, 163, 184, .28);
 .rt-vazio__s { font-size: 13px; }
 
 .rt-colunas { display: grid; grid-template-columns: minmax(240px, 300px) minmax(0, 1fr); gap: 16px; align-items: start; }
+.rt-colunas--uma { grid-template-columns: minmax(0, 1fr); }
 
 .rt-pessoas {
   display: flex; flex-direction: column; gap: 4px;
