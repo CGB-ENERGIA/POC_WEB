@@ -286,6 +286,11 @@ const linksList: EssentialLinkProps[] = [
     link: "/matriz-responsabilidade"
   },
   {
+    label: "Banco de Observações",
+    icon: "mdi-database-eye",
+    link: "/banco-observacoes"
+  },
+  {
     label: "Banco de Inconformidades",
     icon: "mdi-database-alert",
     link: "/banco-inconformidades"

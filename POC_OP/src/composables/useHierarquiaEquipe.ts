@@ -71,5 +71,12 @@ export function useHierarquiaEquipe(employees: Ref<EmployeeRow[]>) {
     return true;
   }
 
-  return { hierEquipes, coordenadoresOpts, gerenciaDaSub, baseDaSub, passaCoordenadorGerente };
+  /** Coordenador e gerente da equipe, pela mesma regra do filtro acima (para colunas e exportações). */
+  function coordGerenteDaEquipe(equipe: string | null | undefined): { coordenador: string; gerente: string } {
+    const h = hierarquiaDaEquipe(hierEquipes.value, equipe ?? "");
+    const coordenador = (h?.coordenador ?? "").trim();
+    return { coordenador, gerente: h?.gerente || gerenteDoCoordenador.value.get(foldName(coordenador)) || "" };
+  }
+
+  return { hierEquipes, coordenadoresOpts, gerenciaDaSub, baseDaSub, passaCoordenadorGerente, coordGerenteDaEquipe };
 }

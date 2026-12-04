@@ -23,6 +23,7 @@ const TITULOS: Record<string, string> = {
   "/mapa-calor-base": "Mapa de Calor por Base",
   "/mapa-calor-mensal": "Mapa de Calor Acompanhamento Mensal",
   "/matriz-responsabilidade": "Matriz de Responsabilidade",
+  "/banco-observacoes": "Banco de Observações",
   "/banco-inconformidades": "Banco de Inconformidades",
   "/analise-nc": "Validação",
   "/config-metas": "Configurar Metas",
