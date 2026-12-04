@@ -111,6 +111,12 @@
           />
           <EssentialLink
             v-if="isFullAdmin"
+            label="Banco de Observações"
+            icon="mdi-database-eye"
+            link="/banco-observacoes"
+          />
+          <EssentialLink
+            v-if="isFullAdmin"
             label="Banco de Dados PWA"
             icon="mdi-database-edit-outline"
             link="/cadastro-pwa"
@@ -284,11 +290,6 @@ const linksList: EssentialLinkProps[] = [
     label: "Matriz de Responsabilidade",
     icon: "mdi-clipboard-list",
     link: "/matriz-responsabilidade"
-  },
-  {
-    label: "Banco de Observações",
-    icon: "mdi-database-eye",
-    link: "/banco-observacoes"
   },
   {
     label: "Banco de Inconformidades",
