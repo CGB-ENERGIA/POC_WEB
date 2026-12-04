@@ -9,8 +9,8 @@ export default defineBoot(async () => {
   const params = new URLSearchParams(hash.replace(/^#\/?/, ""));
   const access_token = params.get("access_token");
   const refresh_token = params.get("refresh_token");
+  window.history.replaceState(null, "", window.location.pathname + window.location.search + "#/");
   if (access_token && refresh_token) {
     await supabase.auth.setSession({ access_token, refresh_token }).catch(() => {});
   }
-  window.history.replaceState(null, "", window.location.pathname + window.location.search + "#/");
 });

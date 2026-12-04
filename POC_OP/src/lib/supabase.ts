@@ -33,7 +33,7 @@ export const supabase = createClient(url, key, {
   auth: {
     persistSession: true,
     autoRefreshToken: true,
-    detectSessionInUrl: true,
+    detectSessionInUrl: false,
     // PKCE usa ?code= (query), compatível com o vueRouterMode "hash" do painel.
     // O fluxo implícito colocava o token em #access_token=… e batia com as rotas #/….
     flowType: "pkce",
