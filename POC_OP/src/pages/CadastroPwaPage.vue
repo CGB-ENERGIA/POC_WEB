@@ -453,12 +453,15 @@
         <div class="dbp-dlg__head">
           <div>
             <p class="dbp-dlg__title">{{ empIsEditing ? 'Editar Funcionário' : 'Novo Funcionário' }}</p>
-            <p class="dbp-dlg__sub">{{ empIsEditing ? `Mat. ${empForm.matricula}` : 'Preencha os dados do colaborador' }}</p>
+            <p class="dbp-dlg__sub">{{ empIsEditing ? `Mat. ${empMatriculaOriginal}` : 'Preencha os dados do colaborador' }}</p>
           </div>
           <button class="dbp-dlg__x" v-close-popup><q-icon name="mdi-close" size="18px" /></button>
         </div>
         <div class="dbp-dlg__body">
-          <q-input v-model="empForm.matricula" label="Matrícula *" dense outlined :disable="empIsEditing" />
+          <q-input
+            v-model="empForm.matricula" label="Matrícula *" dense outlined
+            :hint="empIsEditing && empForm.matricula !== empMatriculaOriginal ? `Corrigindo ${empMatriculaOriginal}: os checklists vão para a nova matrícula.` : undefined"
+          />
           <q-input v-model="empForm.nome" label="Nome curto *" dense outlined />
           <q-input v-model="empForm.nome_completo" label="Nome completo *" dense outlined />
           <div class="row q-gutter-sm">
@@ -828,6 +831,7 @@ const empGerenciaFilter = ref("Todas");
 const empDialog        = ref(false);
 const empError         = ref("");
 const empIsEditing     = ref(false);
+const empMatriculaOriginal = ref("");
 const empForm          = ref<Partial<Employee>>({});
 
 const filteredEmployees = computed(() => {
@@ -848,6 +852,7 @@ function fmtDesligamento(iso: string): string {
 function openEmpDialog(e?: Employee) {
   empError.value  = "";
   empIsEditing.value = !!e;
+  empMatriculaOriginal.value = e?.matricula ?? "";
   empForm.value   = e ? { ...e } : { gerencia: "GOMAN", base: "BCB", ativo: true };
   empDialog.value = true;
 }
@@ -858,11 +863,23 @@ async function saveEmployee() {
     empError.value = "Preencha todos os campos obrigatórios.";
     return;
   }
+  const matricula = f.matricula.trim();
+  const original = empMatriculaOriginal.value;
+  const trocouMatricula = empIsEditing.value && matricula !== original;
+  if (trocouMatricula && !(await confirmarTrocaMatricula(original, matricula))) return;
+
   saving.value  = true;
   empError.value = "";
 
+  // A matrícula é a chave do cadastro: o banco move os checklists junto antes de salvar os demais campos
+  if (trocouMatricula) {
+    const { error: erroTroca } = await supabase.rpc("corrigir_matricula", { p_de: original, p_para: matricula });
+    if (erroTroca) { saving.value = false; empError.value = erroTroca.message; return; }
+    empMatriculaOriginal.value = matricula;
+  }
+
   const payload = {
-    matricula: f.matricula, nome: f.nome, nome_completo: f.nome_completo,
+    matricula, nome: f.nome, nome_completo: f.nome_completo,
     gerencia: f.gerencia, base: f.base, funcao: f.funcao, ativo: f.ativo ?? true,
     coordenador: f.coordenador || null,
     gerente: f.gerente || null,
@@ -871,7 +888,7 @@ async function saveEmployee() {
   };
 
   const { error } = empIsEditing.value
-    ? await supabase.from("employees").update(payload).eq("matricula", f.matricula!)
+    ? await supabase.from("employees").update(payload).eq("matricula", matricula)
     : await supabase.from("employees").insert(payload);
 
   saving.value = false;
@@ -880,6 +897,17 @@ async function saveEmployee() {
   $q.notify({ type: "positive", message: empIsEditing.value ? "Funcionário atualizado." : "Funcionário adicionado." });
   empDialog.value = false;
   await fetchEmployees();
+}
+
+function confirmarTrocaMatricula(de: string, para: string): Promise<boolean> {
+  return new Promise((resolve) => {
+    $q.dialog({
+      title: "Corrigir matrícula",
+      message: `Trocar a matrícula ${de} por ${para}? Os checklists e registros desta pessoa passam para a nova matrícula.`,
+      ok: { label: "Corrigir", color: "primary", unelevated: true },
+      cancel: { label: "Cancelar", flat: true },
+    }).onOk(() => resolve(true)).onCancel(() => resolve(false)).onDismiss(() => resolve(false));
+  });
 }
 
 async function deleteEmployee(e: Employee) {
@@ -891,7 +919,14 @@ async function deleteEmployee(e: Employee) {
     cancel: { label: "Cancelar", flat: true },
   }).onOk(async () => {
     const { error } = await supabase.from("employees").delete().eq("matricula", e.matricula);
-    if (error) { $q.notify({ type: "negative", message: error.message }); return; }
+    if (error) {
+      // 23503: há checklists ligados a esta matrícula
+      const message = error.code === "23503"
+        ? "Não dá para excluir: há checklists nesta matrícula. Se ela está errada, edite e corrija a matrícula; se a pessoa saiu, informe a data de desligamento."
+        : error.message;
+      $q.notify({ type: "negative", message, timeout: 8000 });
+      return;
+    }
     $q.notify({ type: "positive", message: "Funcionário removido." });
     await fetchEmployees();
   });
