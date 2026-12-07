@@ -840,8 +840,8 @@ const metaPorSemana = computed(() =>
 );
 
 
-// Ordenação do gráfico "Observações Realizadas na Semana" (null = ordem do cadastro)
-const ordemObs = ref<"desc" | "asc" | null>(null);
+// Ordenação do gráfico "Observações Realizadas na Semana": abre sempre do maior para o menor (null = ordem do cadastro)
+const ordemObs = ref<"desc" | "asc" | null>("desc");
 const observerRowsOrd = computed(() => {
   // quem está com meta 0 (ex.: desligado) não aparece no gráfico, nome incluído; os KPIs seguem usando todos
   const rows = observerRows.value.filter((r) => r.meta > 0);
