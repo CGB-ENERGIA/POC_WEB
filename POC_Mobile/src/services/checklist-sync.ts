@@ -6,33 +6,22 @@ import { buildChecklistPhotoKey, uploadImageToR2 } from "@/services/r2-upload";
 import { uploadPhotoToStorage } from "@/services/supabase-storage";
 import { lerMarcadorDeDataUrl } from "@/utils/foto-marcador";
 
-const BUCKET_DRAFT = "checklist-photos";
-
-function base64ToBlob(base64: string): Blob {
-  const idx = base64.indexOf(",");
-  const data = idx >= 0 ? base64.slice(idx + 1) : base64;
-  const bytes = atob(data);
-  const ab = new ArrayBuffer(bytes.length);
-  const view = new Uint8Array(ab);
-  for (let i = 0; i < bytes.length; i++) view[i] = bytes.charCodeAt(i);
-  return new Blob([ab], { type: "image/jpeg" });
+/** Resumo curto do conteúdo (FNV-1a): foto trocada no rascunho ganha outro arquivo, a mesma foto reaproveita. */
+function assinatura(texto: string): string {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < texto.length; i++) h = Math.imul(h ^ texto.charCodeAt(i), 0x01000193);
+  return (h >>> 0).toString(16);
 }
 
 /** Faz upload das fotosLocal do rascunho para Storage e retorna as URLs públicas. */
 async function uploadFotosRascunho(id: string, matricula: string, fotosLocal: string[]): Promise<string[]> {
-  const supabase = getSupabase();
   const urls: string[] = [];
   for (let i = 0; i < fotosLocal.length; i++) {
     const foto = fotosLocal[i];
     if (!foto) { urls.push(""); continue; }
     if (foto.startsWith("http")) { urls.push(foto); continue; } // já é URL
     try {
-      const blob = base64ToBlob(foto);
-      const path = `rascunho/${matricula}/${id}/foto_${i}.jpg`;
-      const { error } = await supabase.storage.from(BUCKET_DRAFT).upload(path, blob, { contentType: "image/jpeg", upsert: true });
-      if (error) throw error;
-      const { data: urlData } = supabase.storage.from(BUCKET_DRAFT).getPublicUrl(path);
-      urls.push(urlData.publicUrl);
+      urls.push(await uploadPhotoToStorage(`rascunho/${matricula}/${id}/foto_${i}_${assinatura(foto)}.jpg`, foto));
     } catch {
       urls.push(""); // falhou (offline) — foto será pedida ao retomar
     }
