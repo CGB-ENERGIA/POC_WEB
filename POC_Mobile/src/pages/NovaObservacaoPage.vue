@@ -177,7 +177,7 @@ const minLen = (v: string) =>
   v.trim().length >= 10 || "Mínimo de 10 caracteres";
 
 async function onSubmit() {
-  if (!session.employee || !categoriaSelecionada.value) return;
+  if (saving.value || !session.employee || !categoriaSelecionada.value) return;
 
   saving.value = true;
 

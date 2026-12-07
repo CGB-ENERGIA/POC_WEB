@@ -78,9 +78,11 @@ async function buscarEstado(matricula: string): Promise<EstadoValidade> {
   let inicio = inicioGuardado();
   let liberacoes = liberacoesGuardadas(matricula);
   try {
+    // Limite de tempo: o botão Finalizar espera esta consulta, e sinal fraco não pode deixá-lo preso.
+    const limite = AbortSignal.timeout(5000);
     const [cfg, lib] = await Promise.all([
-      supabase.from("galeria_validade_config" as never).select("inicio").maybeSingle(),
-      supabase.from("galeria_liberacoes" as never).select("foto_id,valida_ate").eq("matricula", matricula),
+      supabase.from("galeria_validade_config" as never).select("inicio").abortSignal(limite).maybeSingle(),
+      supabase.from("galeria_liberacoes" as never).select("foto_id,valida_ate").eq("matricula", matricula).abortSignal(limite),
     ]);
     if (!cfg.error && cfg.data) {
       inicio = new Date((cfg.data as { inicio: string }).inicio).getTime();

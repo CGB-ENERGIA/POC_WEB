@@ -1098,12 +1098,21 @@ function avisarSeIncompleto(): boolean {
 
 /** Data mais antiga dentre as fotos da galeria usadas nas evidências. */
 async function onSubmit() {
-  if (!session.employee) return;
-  // Fotos que passaram de 24 h saem antes de enviar; aí o aviso mostra o que falta
-  if (await validadeFotos.verificar()) { avisarSeIncompleto(); return; }
-  if (avisarSeIncompleto()) return;
-
+  // Trava já no primeiro toque: a conferência das fotos demora em sinal fraco, e cada toque repetido
+  // gerava outra cópia do mesmo checklist.
+  if (saving.value || !session.employee) return;
   saving.value = true;
+  // Fotos que passaram de 24 h saem antes de enviar; aí o aviso mostra o que falta
+  let liberado = false;
+  try {
+    liberado = !(await validadeFotos.verificar());
+  } catch {
+    liberado = true; // falha na conferência não pode impedir o envio
+  }
+  if (avisarSeIncompleto() || !liberado) {
+    saving.value = false;
+    return;
+  }
 
   let dataRegistro: string;
   try {
@@ -1143,6 +1152,9 @@ async function onSubmit() {
   }
 
   const dataFoto = dataFotoGaleria.value && dataFotoGaleria.value < dataRegistro ? dataFotoGaleria.value : undefined;
+
+  // Um id por preenchimento: se o envio for chamado de novo, atualiza o mesmo registro em vez de criar outro.
+  rascunhoId.value ??= crypto.randomUUID();
 
   observacoes.addChecklist({
     ...(dataFoto ? { dataFoto } : {}),
