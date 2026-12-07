@@ -11,6 +11,7 @@ import {
   syncEmAndamentoToRemote,
   deleteEmAndamentoFromRemote,
   fetchExistingClientIds,
+  registrarErroEnvio,
 } from "@/services/checklist-sync";
 import { syncObservacaoLivreToRemote } from "@/services/observacao-sync";
 import { refreshServerTimeSync } from "@/utils/server-time";
@@ -498,6 +499,11 @@ export const useObservacoesStore = defineStore("observacoes", {
           item.syncAttempts = tries;
           item.syncError = message;
           item.syncNextAt = Date.now() + nextAttemptDelay(tries, isNetworkError(message));
+          // Primeiras tentativas e depois de tempos em tempos, para não encher a tabela.
+          if (tries <= 3 || tries % 20 === 0) {
+            const motivo = err instanceof Error ? err.message : String(err ?? "");
+            void registrarErroEnvio(item, motivo, tries).catch(() => {});
+          }
           return false;
         } finally {
           this.persist();

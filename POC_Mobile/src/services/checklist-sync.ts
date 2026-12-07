@@ -118,6 +118,7 @@ async function uploadFoto(key: string, base64: string, r2Available: boolean): Pr
 }
 
 const UNIQUE_VIOLATION = "23505";
+const FUNCAO_INEXISTENTE = "PGRST202";
 
 async function findSubmissionId(clientId: string): Promise<string | null> {
   const { data, error } = await getSupabase()
@@ -127,6 +128,52 @@ async function findSubmissionId(clientId: string): Promise<string | null> {
     .maybeSingle();
   if (error) throw new ChecklistSyncError(error.message);
   return data?.id ?? null;
+}
+
+/** Reserva sem registrar_checklist: cabeçalho, respostas e fotos em três gravações. */
+async function gravarEmPassos(
+  existente: string | null,
+  cabecalho: { client_id: string } & Record<string, unknown>,
+  respostas: object[],
+  fotos: object[],
+): Promise<void> {
+  const supabase = getSupabase();
+  let submissionId = existente;
+
+  if (!submissionId) {
+    const { data: submission, error: subErr } = await supabase
+      .from("checklist_submissions")
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      .insert(cabecalho as any)
+      .select("id")
+      .single();
+
+    if (subErr?.code === UNIQUE_VIOLATION) {
+      submissionId = await findSubmissionId(cabecalho.client_id);
+    } else if (subErr || !submission) {
+      throw new ChecklistSyncError(subErr?.message ?? "Falha ao salvar checklist");
+    } else {
+      submissionId = submission.id;
+    }
+    if (!submissionId) throw new ChecklistSyncError("Falha ao salvar checklist");
+  }
+
+  if (respostas.length) {
+    // ON CONFLICT DO NOTHING: completa respostas faltantes de um envio interrompido.
+    const { error: respErr } = await supabase.from("checklist_responses").upsert(
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      respostas.map((row) => ({ submission_id: submissionId, ...row })) as any,
+      { onConflict: "submission_id,pergunta_id", ignoreDuplicates: true }
+    );
+    if (respErr) throw new ChecklistSyncError(respErr.message);
+  }
+
+  if (fotos.length) {
+    const linhas = fotos.map((f) => ({ submission_id: submissionId, ...f }));
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const { error: photoErr } = await supabase.from("checklist_photos").insert(linhas as any);
+    if (photoErr) throw new ChecklistSyncError(photoErr.message);
+  }
 }
 
 /**
@@ -221,64 +268,36 @@ export async function syncChecklistToRemote(
     );
   }
 
-  if (!submissionId) {
-    const { data: submission, error: subErr } = await supabase
-      .from("checklist_submissions")
-      .insert({
-        client_id: entry.id,
-        matricula: entry.matricula,
-        observador: entry.observador,
-        auditagem: entry.auditagem,
-        data: entry.data,
-        base: entry.base,
-        equipe: entry.equipe,
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        membros: entry.membros as any,
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        resumo: entry.resumo as any,
-      })
-      .select("id")
-      .single();
+  // Marcador da imagem (identifica foto repetida), embutido na foto desde a captura.
+  const fotos = localPhotoKeys.map(({ key, sortOrder }) => {
+    const linha = { tipo: "local", r2_key: key, sort_order: sortOrder };
+    const foto = entry.fotosLocal[sortOrder];
+    const m = foto ? lerMarcadorDeDataUrl(foto) : null;
+    return m ? { ...linha, sha256: m.s, dhash: m.d } : linha;
+  });
+  const cabecalho = {
+    client_id: entry.id,
+    matricula: entry.matricula,
+    observador: entry.observador,
+    auditagem: entry.auditagem,
+    data: entry.data,
+    base: entry.base,
+    equipe: entry.equipe,
+    membros: entry.membros,
+    resumo: entry.resumo,
+  };
 
-    if (subErr?.code === UNIQUE_VIOLATION) {
-      submissionId = await findSubmissionId(entry.id);
-    } else if (subErr || !submission) {
-      throw new ChecklistSyncError(subErr?.message ?? "Falha ao salvar checklist");
-    } else {
-      submissionId = submission.id;
-    }
-    if (!submissionId) throw new ChecklistSyncError("Falha ao salvar checklist");
-  }
-
-  if (responseRows.length) {
-    // ON CONFLICT DO NOTHING: completa respostas faltantes de um envio interrompido.
-    const { error: respErr } = await supabase.from("checklist_responses").upsert(
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      responseRows.map((row) => ({ submission_id: submissionId, ...row })) as any,
-      { onConflict: "submission_id,pergunta_id", ignoreDuplicates: true }
-    );
-    if (respErr) throw new ChecklistSyncError(respErr.message);
-  }
-
-  if (localPhotoKeys.length) {
-    const linhas = localPhotoKeys.map(({ key, sortOrder }) => ({
-      submission_id: submissionId,
-      tipo: "local",
-      r2_key: key,
-      sort_order: sortOrder,
-    }));
-    // Marcador da imagem (identifica foto repetida), embutido na foto desde a captura.
-    const comMarcador = linhas.map((linha, idx) => {
-      const foto = entry.fotosLocal[localPhotoKeys[idx]!.sortOrder];
-      const m = foto ? lerMarcadorDeDataUrl(foto) : null;
-      return m ? { ...linha, sha256: m.s, dhash: m.d } : linha;
-    });
-    let { error: photoErr } = await supabase.from("checklist_photos").insert(comMarcador);
-    // Banco ainda sem as colunas do marcador: o envio segue sem elas (o marcador não pode travar o checklist).
-    if (photoErr && comMarcador.some((l) => "sha256" in l) && /sha256|dhash|column|schema cache/i.test(photoErr.message)) {
-      ({ error: photoErr } = await supabase.from("checklist_photos").insert(linhas));
-    }
-    if (photoErr) throw new ChecklistSyncError(photoErr.message);
+  // Cabeçalho, respostas e fotos numa única transação: o checklist nunca aparece pela metade no painel.
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const { error: rpcErr } = await (supabase.rpc as any).call(supabase, "registrar_checklist", {
+    p_checklist: cabecalho,
+    p_respostas: responseRows,
+    p_fotos: fotos,
+  });
+  if (rpcErr) {
+    // Só enquanto o banco não tiver a função (migração ainda não rodada): grava em passos, como antes.
+    if (rpcErr.code !== FUNCAO_INEXISTENTE) throw new ChecklistSyncError(rpcErr.message);
+    await gravarEmPassos(submissionId, cabecalho, responseRows, fotos);
   }
 
   // Por último: é o que faz o registro aparecer em Minhas Observações (35 dias).
@@ -298,6 +317,18 @@ export async function syncChecklistToRemote(
   if (uoErr) console.warn("[sync] user_observations:", uoErr.message);
 
   return { failedPhotos };
+}
+
+/** Registra no banco por que um envio falhou (sem conexão, o registro simplesmente não chega). */
+export async function registrarErroEnvio(entry: ObservacaoChecklist, mensagem: string, tentativa: number): Promise<void> {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  await (getSupabase() as any).from("app_erros_envio").insert({
+    client_id: entry.id,
+    matricula: entry.matricula,
+    equipe: entry.equipe,
+    tentativa,
+    mensagem: mensagem.slice(0, 500),
+  });
 }
 
 /** client_ids (entre os informados) que já existem no servidor. */
