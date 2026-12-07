@@ -1290,7 +1290,8 @@ function avisarItem(item: ChecklistParaAnalise) {
   abrirAviso([itemAviso(item)], coordenadorDoItem(item, avisoCtx.value));
 }
 
-const reprovadosSemAviso = computed(() => reprovados.value.filter((i) => !avisos.value[i.id] && recente(i)));
+// Cópias reprovadas pelo banco (envio repetido) não são falha da equipe: não pedem aviso ao coordenador
+const reprovadosSemAviso = computed(() => reprovados.value.filter((i) => !avisos.value[i.id] && recente(i) && i.analisado_por !== "Sistema"));
 const gruposSemAviso = computed(() =>
   [...agruparPorCoordenador(reprovadosSemAviso.value.map(itemAviso), avisoCtx.value)]
     .map(([coordenador, lista]) => ({

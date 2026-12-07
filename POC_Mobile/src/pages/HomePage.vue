@@ -53,6 +53,7 @@
               <span v-if="syncLoading" class="hp-sync-dot" aria-hidden="true" />
             </div>
             <div class="hp-ring-total">{{ totalGeral }} no total</div>
+            <div class="hp-ring-total">só aprovados</div>
           </div>
         </div>
       </div>
@@ -257,7 +258,7 @@
           <div class="hp-solo__title">Minhas Observações</div>
           <div class="hp-solo__sub">Histórico e não conformidades</div>
         </div>
-        <div class="hp-solo__count">{{ totalGeral }}</div>
+        <div class="hp-solo__count">{{ totalHistorico }}</div>
         <q-icon name="mdi-chevron-right" size="20px" color="grey-5" />
       </button>
 
@@ -417,14 +418,29 @@ const nomeExibicao = computed(() => {
 const minhasObs  = computed(() =>
   observacoes.byMatricula(matricula.value).filter(contaNaMeta)
 );
-const totalGeral = computed(() => minhasObs.value.length);
+/** Histórico: tudo que foi finalizado (cartão "Minhas Observações"). */
+const totalHistorico = computed(() => minhasObs.value.length);
+
+// O anel da meta conta só os checklists APROVADOS. A situação vem do servidor; sem internet, vale a última lista vista.
+const datasAprovadasAgora = computed(() =>
+  minhasObs.value.filter((o) => isChecklist(o) && o.analiseStatus === "aprovado").map((o) => o.data));
+const chaveAprovadas = () => `cgb-aprovadas-${matricula.value}`;
+const datasAprovadas = computed<string[]>(() =>
+  observacoes.syncedItems.length
+    ? datasAprovadasAgora.value
+    : (LocalStorage.getItem<string[]>(chaveAprovadas()) ?? []));
+watch(datasAprovadasAgora, (datas) => {
+  if (!observacoes.syncedItems.length) return;
+  try { LocalStorage.set(chaveAprovadas(), datas); } catch { /* sem espaço: só não guarda */ }
+}, { immediate: true });
+const totalGeral = computed(() => datasAprovadas.value.length);
 
 function semanaDoMes(d: Date) { return semanaDoDia(d.getFullYear(), d.getMonth() + 1, d.getDate()); }
 function isMesmoMes(d: Date, r: Date) { return d.getMonth() === r.getMonth() && d.getFullYear() === r.getFullYear(); }
 function isMesmaSemana(d: Date, r: Date) { return isMesmoMes(d, r) && semanaDoMes(d) === semanaDoMes(r); }
 
-const totalMes    = computed(() => { const n = new Date(); return minhasObs.value.filter(o => isMesmoMes(new Date(o.data), n)).length; });
-const totalSemana = computed(() => { const n = new Date(); return minhasObs.value.filter(o => isMesmaSemana(new Date(o.data), n)).length; });
+const totalMes    = computed(() => { const n = new Date(); return datasAprovadas.value.filter(d => isMesmoMes(new Date(d), n)).length; });
+const totalSemana = computed(() => { const n = new Date(); return datasAprovadas.value.filter(d => isMesmaSemana(new Date(d), n)).length; });
 const totalPeriodo = computed(() => periodo.value === "semana" ? totalSemana.value : totalMes.value);
 const metaProgress = computed(() => {
   if (!metaAtual.value) return 0;
