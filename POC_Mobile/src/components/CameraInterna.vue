@@ -21,6 +21,10 @@
       <div class="ci-stage">
         <video ref="videoEl" class="ci-video" autoplay playsinline muted />
         <div v-if="flash" class="ci-flash" aria-hidden="true" />
+        <div v-if="pronto && postura !== 'em-pe'" class="ci-deitado" role="status">
+          <q-icon name="mdi-phone-rotate-landscape" size="18px" />
+          Foto na horizontal
+        </div>
         <div v-if="!pronto && !erro" class="ci-msg">
           <q-spinner color="white" size="36px" />
           <span>Abrindo câmera…</span>
@@ -54,6 +58,7 @@
 <script setup lang="ts">
 import { ref, watch, nextTick, onBeforeUnmount } from "vue";
 import { usarCameraNoApp, aparelhoComCapture } from "@/utils/camera-mode";
+import { observarPostura, giroDaFoto, telaEmPaisagem, type Postura } from "@/utils/orientacao";
 
 /**
  * Câmera dentro do app (getUserMedia). Usada nos aparelhos em que o Android encerra o
@@ -79,6 +84,16 @@ const torchLigada = ref(false);
 
 let stream: MediaStream | null = null;
 let inicio = 0;
+
+/** Como o aparelho está sendo segurado: a foto é gravada de pé mesmo com o app travado em retrato. */
+const postura = ref<Postura>("em-pe");
+let pararPostura: (() => void) | null = null;
+function acompanharPostura(ligar: boolean) {
+  pararPostura?.();
+  pararPostura = null;
+  postura.value = "em-pe";
+  if (ligar) pararPostura = observarPostura((p) => { postura.value = p; });
+}
 
 function mensagemErro(err: unknown): string {
   const name = (err as DOMException)?.name ?? "";
@@ -167,12 +182,18 @@ function capturar() {
   if (!v || !pronto.value || !v.videoWidth) return;
   capturando.value = true;
   const escala = Math.min(1, MAX_LADO / Math.max(v.videoWidth, v.videoHeight));
+  const largura = Math.round(v.videoWidth * escala);
+  const altura = Math.round(v.videoHeight * escala);
+  // Só gira quando o quadro veio em retrato com a tela em retrato (se a tela girou junto, já vem certo)
+  const giro = altura >= largura && !telaEmPaisagem() ? giroDaFoto(postura.value, facing.value) : 0;
   const canvas = document.createElement("canvas");
-  canvas.width = Math.round(v.videoWidth * escala);
-  canvas.height = Math.round(v.videoHeight * escala);
+  canvas.width = giro ? altura : largura;
+  canvas.height = giro ? largura : altura;
   const ctx = canvas.getContext("2d");
   if (!ctx) { capturando.value = false; return; }
-  ctx.drawImage(v, 0, 0, canvas.width, canvas.height);
+  ctx.translate(canvas.width / 2, canvas.height / 2);
+  ctx.rotate((giro * Math.PI) / 180);
+  ctx.drawImage(v, -largura / 2, -altura / 2, largura, altura);
 
   flash.value = true;
   window.setTimeout(() => { flash.value = false; }, 160);
@@ -199,6 +220,7 @@ function aoMudarVisibilidade() {
 }
 
 watch(aberta, (v) => {
+  acompanharPostura(v);
   if (v) {
     document.addEventListener("visibilitychange", aoMudarVisibilidade);
     void iniciar();
@@ -209,6 +231,7 @@ watch(aberta, (v) => {
 }, { immediate: true });
 
 onBeforeUnmount(() => {
+  acompanharPostura(false);
   document.removeEventListener("visibilitychange", aoMudarVisibilidade);
   parar();
 });
@@ -255,6 +278,22 @@ onBeforeUnmount(() => {
   align-items: center;
   justify-content: center;
   overflow: hidden;
+}
+.ci-deitado {
+  position: absolute;
+  top: 10px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.6);
+  font-size: 12.5px;
+  font-weight: 600;
+  white-space: nowrap;
 }
 .ci-video {
   width: 100%;
