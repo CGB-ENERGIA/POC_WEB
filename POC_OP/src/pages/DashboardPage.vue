@@ -333,7 +333,6 @@ const lineOption = computed(() => {
   const bg       = isDark ? "#11141b"                 : "#ffffff"
   const border   = isDark ? "rgba(139,28,43,0.45)"    : "rgba(139,28,43,0.2)"
   const textSub  = isDark ? "#94a3b8"                 : "#6b7280"
-  const splitLn  = isDark ? "rgba(255,255,255,0.06)"  : "#f1f5f9"
   const axisLn   = isDark ? "rgba(255,255,255,0.1)"   : "#e5e7eb"
   const lblColor = isDark ? "#94a3b8"                 : "#475569"
   const dotBdr   = isDark ? "#0b0d12"                 : "#f5f7fb"
@@ -375,7 +374,7 @@ const lineOption = computed(() => {
     yAxis: {
       type: "value",
       axisLabel: rotuloEixo(),
-      splitLine: { lineStyle: { color: splitLn, type: "dashed" as const } },
+      splitLine: { show: false },
       axisLine: { show: false },
       axisTick: { show: false },
       minInterval: 1,
@@ -473,7 +472,7 @@ const observBarOption = computed(() => {
       type: "value",
       max: 100,
       axisLabel: rotuloEixo({ formatter: "{value}%" }),
-      splitLine: { lineStyle: { color: chartInk.split, type: "dashed" as const } },
+      splitLine: { show: false },
       axisLine: { show: false },
       axisTick: { show: false },
     },
@@ -523,7 +522,7 @@ const catBarOption = computed(() => {
     xAxis: {
       type: "value",
       axisLabel: rotuloEixo(),
-      splitLine: { lineStyle: { color: chartInk.split, type: "dashed" as const } },
+      splitLine: { show: false },
       axisLine: { show: false },
       axisTick: { show: false },
     },
