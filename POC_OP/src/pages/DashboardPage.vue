@@ -471,7 +471,7 @@ const observBarOption = computed(() => {
     xAxis: {
       type: "value",
       max: 100,
-      axisLabel: rotuloEixo({ formatter: "{value}%" }),
+      axisLabel: { show: false }, // o valor já aparece em cada barra
       splitLine: { show: false },
       axisLine: { show: false },
       axisTick: { show: false },
@@ -521,7 +521,7 @@ const catBarOption = computed(() => {
     grid: { top: 8, right: 48, bottom: 8, left: 128 },
     xAxis: {
       type: "value",
-      axisLabel: rotuloEixo(),
+      axisLabel: { show: false },
       splitLine: { show: false },
       axisLine: { show: false },
       axisTick: { show: false },
