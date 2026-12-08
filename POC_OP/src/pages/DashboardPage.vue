@@ -432,20 +432,21 @@ const donutOption = computed(() => {
       trigger: "item",
       formatter: "{b}: <b>{c}</b> obs. ({d}%)",
     },
+    // Legenda numa linha só, embaixo do gráfico (em tela estreita ela quebra sozinha)
     legend: {
-      orient: "vertical" as const,
-      right: 4,
-      top: "center",
+      orient: "horizontal" as const,
+      left: "center",
+      bottom: 0,
       textStyle: { fontSize: 11, color: chartInk.muted },
       itemWidth: 10,
       itemHeight: 10,
-      itemGap: 10,
+      itemGap: 8,
     },
     series: [
       {
         type: "pie",
-        radius: ["42%", "72%"],
-        center: ["38%", "50%"],
+        radius: ["42%", "68%"],
+        center: ["50%", "45%"],
         label: rotuloValor({ show: entries.length > 0, position: "outside" as const, formatter: "{c}" }),
         labelLine: { show: entries.length > 0, length: 8, length2: 6 },
         emphasis: { scale: true, scaleSize: 5 },
