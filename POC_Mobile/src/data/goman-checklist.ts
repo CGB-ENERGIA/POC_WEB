@@ -371,7 +371,7 @@ export const gomanChecklist: CategoriaGoman[] = [
     "perguntas": [
       {
         "id": "goman-055",
-        "texto": "Fez a amarração correta da escada no centro e topo?",
+        "texto": "Fez a amarração correta da escada no topo e centro?",
         "peso": 5,
         "gravidade": "Grave"
       },

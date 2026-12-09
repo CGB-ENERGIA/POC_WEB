@@ -364,7 +364,7 @@ export const gstcChecklist: CategoriaGstc[] = [
     "perguntas": [
       {
         "id": "gstc-056",
-        "texto": "Fez a amarração correta da escada no centro e topo?",
+        "texto": "Fez a amarração correta da escada no topo e centro?",
         "peso": 5,
         "gravidade": "Grave"
       },
