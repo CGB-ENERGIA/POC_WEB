@@ -181,7 +181,7 @@
       <!-- KPI Row -->
       <div class="kpi-sticky">
       <div class="row q-col-gutter-sm q-mb-lg">
-        <div class="col-6 col-md-3" v-for="kpi in kpis" :key="kpi.label">
+        <div class="col-6 col-md" v-for="kpi in kpis" :key="kpi.label">
           <q-card flat bordered class="kpi-card">
             <q-card-section class="q-pa-md">
               <div class="row items-center no-wrap">
@@ -1041,8 +1041,17 @@ const atingimento = computed(() => {
   return `${Math.round((totalContado.value / metaTotal.value) * 100)}%`;
 });
 
+// Observadores ativos: os mesmos que aparecem no gráfico (meta maior que 0; desligados ficam de fora)
+const totalObservadores = computed(() => {
+  const rows = viz.matricula
+    ? observerRows.value.filter((x) => x.matricula === viz.matricula)
+    : observerRows.value;
+  return rows.filter((r) => r.meta > 0).length;
+});
+
 // ─── KPI ────────────────────────────────────────────────────────────────────
 const kpis = computed(() => [
+  { label: "Total de Observadores", value: loading.value ? "…" : String(totalObservadores.value), icon: "mdi-account-group", color: "deep-purple" },
   { label: "Total de Observações", value: loading.value ? "…" : fmtN(totalContado.value), icon: "mdi-eye-check", color: "primary" },
   { label: "Meta da Semana", value: loading.value ? "…" : String(metaTotal.value), icon: "mdi-bullseye-arrow", color: "teal" },
   { label: "Bases Cobertas", value: loading.value ? "…" : String(basesCovertas.value), icon: "mdi-map-marker-radius", color: "orange" },
