@@ -65,45 +65,82 @@
             <h1 class="pb-hero__title">{{ res.manchete }}</h1>
             <p class="pb-hero__text">{{ periodo }} · {{ fmtN(res.kpis.desvios) }} desvios em {{ fmtN(observacoes) }} checklists · {{ fmtN(res.kpis.sinistros) }} {{ res.kpis.sinistros === 1 ? 'sinistro' : 'sinistros' }}</p>
           </div>
-          <q-btn outline no-caps icon="mdi-printer-outline" label="Imprimir / PDF" class="pb-btn" @click="imprimir" />
+          <div class="pb-hero__acoes">
+            <q-btn v-if="temSelecao" outline no-caps icon="mdi-filter-remove-outline" label="Limpar seleção" class="pb-btn" @click="limparSelecao" />
+            <q-btn outline no-caps icon="mdi-printer-outline" label="Imprimir / PDF" class="pb-btn" @click="imprimir" />
+          </div>
         </section>
 
         <!-- ═══════════ PIRÂMIDE ═══════════ -->
         <section class="pb-card pb-pir">
           <header class="pb-card__head">
             <h2>Pirâmide do período</h2>
-            <p>Quantos eventos há em cada nível e quanto isso se afasta da referência de Bird (1 : 10 : 30 : 600).</p>
+            <p>Passe o mouse (ou toque) em cada nível para ver o resumo. Referência de Bird: 1 : 10 : 30 : 600.</p>
           </header>
           <div class="pb-pir__grid">
-            <svg class="pb-svg" viewBox="0 0 520 400" role="img" :aria-label="altPiramide">
-              <defs>
-                <linearGradient v-for="n in niveisSvg" :id="`pbg-${n.id}`" :key="n.id" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" :stop-color="n.cor1" />
-                  <stop offset="100%" :stop-color="n.cor2" />
-                </linearGradient>
-                <filter id="pb-sombra" x="-10%" y="-10%" width="120%" height="130%">
-                  <feDropShadow dx="0" dy="6" stdDeviation="7" flood-color="#000" flood-opacity=".28" />
-                </filter>
-              </defs>
-              <g filter="url(#pb-sombra)">
-                <polygon v-for="n in niveisSvg" :key="n.id" :points="n.pontos" :fill="`url(#pbg-${n.id})`" class="pb-svg__faixa" />
-              </g>
-              <g class="pb-svg__brilho">
-                <polyline v-for="n in niveisSvg" :key="`b-${n.id}`" :points="n.brilho" fill="none" />
-              </g>
-              <g text-anchor="middle">
-                <text v-for="n in niveisSvg" :key="`t-${n.id}`" x="260" :y="n.yTexto" class="pb-svg__num" :class="{ 'pb-svg__num--topo': n.id === 'grave' }">{{ fmtN(n.valor) }}</text>
-              </g>
-            </svg>
+            <div ref="pirRef" class="pb-pirwrap" @pointerleave="aoSair">
+              <svg class="pb-svg" :class="{ 'pb-svg--hover': hover }" viewBox="0 0 520 400" role="group" :aria-label="altPiramide">
+                <defs>
+                  <linearGradient v-for="n in niveisSvg" :id="`pbg-${n.id}`" :key="n.id" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" :stop-color="n.cor1" />
+                    <stop offset="100%" :stop-color="n.cor2" />
+                  </linearGradient>
+                  <linearGradient id="pb-vidro" x1="0" y1="0" x2="1" y2="1">
+                    <stop offset="0%" stop-color="#fff" stop-opacity=".42" />
+                    <stop offset="48%" stop-color="#fff" stop-opacity=".04" />
+                    <stop offset="100%" stop-color="#fff" stop-opacity=".12" />
+                  </linearGradient>
+                  <filter id="pb-sombra" x="-12%" y="-12%" width="124%" height="140%">
+                    <feDropShadow dx="0" dy="8" stdDeviation="8" flood-color="#000" flood-opacity=".3" />
+                  </filter>
+                </defs>
+                <g
+                  v-for="(n, i) in niveisSvg" :key="n.id"
+                  class="pb-banda" :class="[`pb-banda--${n.id}`, { 'pb-banda--on': hover === n.id }]"
+                  :style="{ '--i': 3 - i }"
+                  tabindex="0" role="img" :aria-label="`${n.nome}: ${fmtN(n.valor)}. ${n.resumo}`"
+                  @pointerenter="aoMover($event, n.id)" @pointermove="aoMover($event, n.id)"
+                  @focus="aoFocar(n.id, i)" @blur="aoSair"
+                >
+                  <polygon :points="n.pontos" :fill="`url(#pbg-${n.id})`" :stroke="`url(#pbg-${n.id})`" class="pb-banda__forma" filter="url(#pb-sombra)" />
+                  <polygon :points="n.pontos" fill="url(#pb-vidro)" class="pb-banda__vidro" />
+                  <text x="260" :y="n.yNum" text-anchor="middle" class="pb-banda__num" :class="{ 'pb-banda__num--topo': i === 0 }">{{ fmtN(exibidos[i] ?? 0) }}</text>
+                  <text v-if="i > 0" x="260" :y="n.yNum + 24" text-anchor="middle" class="pb-banda__rot">{{ n.nome.toUpperCase() }}</text>
+                </g>
+              </svg>
+
+              <div
+                v-if="hover && nivelAtivo" class="pb-tip" :style="estiloTip" role="status"
+              >
+                <div class="pb-tip__topo">
+                  <span class="pb-tip__dot" :class="`pb-tip__dot--${nivelAtivo.id}`" />
+                  <b>{{ nivelAtivo.nome }}</b>
+                  <span v-if="nivelAtivo.id !== 'grave'" class="pb-chip" :class="`pb-chip--${nivelAtivo.situacao}`">{{ rotuloSituacao(nivelAtivo.situacao) }}</span>
+                </div>
+                <div class="pb-tip__resumo">{{ nivelAtivo.detalhe.resumo }}</div>
+                <div class="pb-tip__razao">
+                  <span>Real <b>{{ textoRazao(nivelAtivo) }}</b></span>
+                  <span>Bird <b>1 : {{ nivelAtivo.referencia }}</b></span>
+                </div>
+                <div v-for="b in nivelAtivo.detalhe.blocos" :key="b.rotulo" class="pb-tip__bloco">
+                  <div class="pb-tip__rot">{{ b.rotulo }}</div>
+                  <div v-for="it in b.itens" :key="it" class="pb-tip__item">{{ it }}</div>
+                </div>
+              </div>
+            </div>
 
             <div class="pb-lvls">
-              <article v-for="(n, i) in res.niveis" :key="n.id" class="pb-lvl" :class="`pb-lvl--${n.id}`">
+              <article
+                v-for="(n, i) in res.niveis" :key="n.id" class="pb-lvl" :class="[`pb-lvl--${n.id}`, { 'pb-lvl--on': hover === n.id }]"
+                @pointerenter="aoLinha(n.id, i)" @pointerleave="aoSair"
+              >
                 <div class="pb-lvl__corpo">
                   <div class="pb-lvl__tag">Nível {{ i + 1 }}</div>
                   <div class="pb-lvl__nome">{{ n.nome }}</div>
                   <div class="pb-lvl__desc">{{ n.descricao }}</div>
                 </div>
                 <div class="pb-lvl__num">
+                  <div class="pb-lvl__tot"><span>Total</span><b>{{ fmtN(n.valor) }}</b></div>
                   <div class="pb-lvl__real"><span>Real</span><b>{{ textoRazao(n) }}</b></div>
                   <div class="pb-lvl__ref"><span>Bird</span><b>1 : {{ n.referencia }}</b></div>
                   <span v-if="n.id !== 'grave'" class="pb-chip" :class="`pb-chip--${n.situacao}`">{{ rotuloSituacao(n.situacao) }}</span>
@@ -114,8 +151,8 @@
           <p class="pb-nota">
             <q-icon name="mdi-information-outline" size="15px" />
             {{ res.niveis[0]!.valor > 0
-              ? 'Razão real = quantos eventos de cada nível ocorreram para cada lesão grave. "Acima" de Bird significa base mais larga que a referência: mais sinais observados por lesão grave (favorável).'
-              : 'Sem lesão grave no período, não há como calcular a razão: a pirâmide fica sem topo e o resultado é positivo.' }}
+              ? 'Real = quantos eventos de cada nível ocorreram para cada lesão grave. "Acima de Bird" é uma base mais larga que a referência: mais sinais observados por lesão grave (favorável).'
+              : 'Sem lesão grave no período não há como calcular a razão: a pirâmide fica sem topo e o resultado é positivo.' }}
           </p>
         </section>
 
@@ -136,18 +173,18 @@
           <div class="pb-card">
             <header class="pb-card__head">
               <h2>Desvios × sinistros mês a mês</h2>
-              <p>Barras: desvios observados. Linhas: sinistros e lesões graves.</p>
+              <p>Clique em um mês para filtrar a página. Clique na legenda para ocultar uma série.</p>
             </header>
-            <v-chart class="pb-chart" :option="opMensal" autoresize />
+            <v-chart class="pb-chart" :option="opMensal" autoresize @click="aoClicarMes" />
           </div>
           <div class="pb-card">
             <header class="pb-card__head">
               <h2>Onde o risco acontece × onde ele é observado</h2>
-              <p>Cada tema: participação nos sinistros (esquerda) e nos desvios (direita).</p>
+              <p>Participação de cada tema nos sinistros e nos desvios.</p>
             </header>
             <v-chart class="pb-chart" :option="opTemas" autoresize />
-            <ul class="pb-leg">
-              <li v-for="t in res.temas.filter((x) => x.leitura !== 'neutro')" :key="t.id" :class="`pb-leg__${t.leitura}`">
+            <ul v-if="legendasTema.length" class="pb-leg">
+              <li v-for="t in legendasTema" :key="t.id" :class="`pb-leg__${t.leitura}`">
                 <b>{{ t.nome }}:</b> {{ legendaTema(t.leitura) }}
               </li>
             </ul>
@@ -157,15 +194,18 @@
         <section class="pb-card">
           <header class="pb-card__head">
             <h2>Por base</h2>
-            <p>Desvios observados e sinistros de cada base; quanto menor a razão de desvios por sinistro, menos o risco está sendo visto.</p>
+            <p>Clique no título de uma coluna para ordenar e no nome da base para filtrar. Quanto menor a razão de desvios por sinistro, menos o risco está sendo visto.</p>
           </header>
-          <div class="pb-tab" role="table">
+          <div class="pb-tab" role="table" aria-label="Desvios e sinistros por base">
             <div class="pb-tab__row pb-tab__row--head" role="row">
-              <span>Base</span><span>Desvios</span><span class="pb-n">Incidente</span><span class="pb-n">Lesão leve</span><span class="pb-n">Lesão grave</span><span class="pb-n">Sinistros</span><span class="pb-n">Desvios / sinistro</span>
+              <button v-for="c in colunas" :key="c.chave" type="button" class="pb-th" :class="{ 'pb-n': c.num, 'pb-th--on': ordem.chave === c.chave }" role="columnheader"
+                :aria-sort="ordem.chave === c.chave ? (ordem.dir === 1 ? 'ascending' : 'descending') : 'none'" @click="ordenar(c.chave)">
+                {{ c.rotulo }}<q-icon :name="ordem.chave === c.chave ? (ordem.dir === 1 ? 'mdi-arrow-up' : 'mdi-arrow-down') : 'mdi-unfold-more-horizontal'" size="13px" />
+              </button>
             </div>
-            <div v-for="b in res.bases" :key="b.base" class="pb-tab__row" role="row">
-              <span class="pb-tab__base">{{ b.base }}</span>
-              <span class="pb-tab__barra">
+            <div v-for="b in basesOrd" :key="b.base" class="pb-tab__row" role="row">
+              <button type="button" class="pb-tab__base" :title="`Filtrar pela base ${b.base}`" @click="filtrarBase(b.base)">{{ b.base }}</button>
+              <span class="pb-tab__barra" :title="`${fmtN(b.desvios)} desvios`">
                 <span class="pb-tab__fill" :style="{ width: `${maxDesvios ? (b.desvios / maxDesvios) * 100 : 0}%` }" />
                 <b>{{ fmtN(b.desvios) }}</b>
               </span>
@@ -220,7 +260,7 @@
 </template>
 
 <script setup lang="ts">
-import { reactive, ref, shallowRef, computed, watch, onMounted } from "vue";
+import { reactive, ref, shallowRef, computed, watch, onMounted, onBeforeUnmount } from "vue";
 import { use } from "echarts/core";
 import { CanvasRenderer } from "echarts/renderers";
 import { BarChart, LineChart } from "echarts/charts";
@@ -235,7 +275,7 @@ import { valores, alternar, marcado, ativo, casa } from "@/lib/multi-filtro";
 import { persistirFiltros } from "@/lib/filtros-persistentes";
 import {
   calcularBird, nivelDoSinistro, temaDoSinistro, temaDoDesvio,
-  type DesvioN, type SinistroN, type NivelBird, type Severidade, type TemaLinha,
+  type BaseLinha, type DesvioN, type IdNivel, type NivelBird, type ResultadoBird, type SinistroN, type Severidade, type TemaLinha,
 } from "@/lib/piramide-bird";
 
 use([CanvasRenderer, BarChart, LineChart, GridComponent, TooltipComponent, LegendComponent]);
@@ -252,6 +292,9 @@ const bases = ["BCB", "BDC", "ITM", "PDS", "PDT", "STI"];
 
 const filters = reactive({ ano: new Date().getFullYear(), mes: "Todos", base: "Todos" });
 persistirFiltros("piramide-bird", filters);
+
+const temSelecao = computed(() => ativo(filters.mes) || ativo(filters.base));
+function limparSelecao() { filters.mes = "Todos"; filters.base = "Todos"; }
 
 // ─── Dados ────────────────────────────────────────────────────────────────────
 const { loading, load, submissions, responses, employees, mapaTz } = useChecklistData();
@@ -297,7 +340,6 @@ const subsFiltradas = computed(() => {
   if (!jaCarregou.value || carregando.value) return [];
   return submissions.value.filter((s) => !ativo(filters.base) || casa(filters.base, baseDaSub(s)));
 });
-const observacoes = computed(() => subsFiltradas.value.length);
 
 const entrada = computed(() => {
   if (!jaCarregou.value || carregando.value) return null;
@@ -330,35 +372,43 @@ const entrada = computed(() => {
   };
 });
 
-const res = computed(() => (entrada.value ? calcularBird(entrada.value) : null));
-
-const periodo = computed(() => {
+function textoPeriodo(): string {
   const ms = mesesEscolhidos.value;
   const base = ativo(filters.base) ? ` · base ${valores(filters.base).join(", ")}` : "";
   return (ms.length ? `${ms.map((m) => meses[m - 1]!.label).join(", ")}/${filters.ano}` : `Ano ${filters.ano}`) + base;
-});
+}
+
+// O resultado anterior continua na tela enquanto o novo carrega (nada de piscar a página inteira).
+const instantaneo = shallowRef<{ res: ResultadoBird; periodo: string; observacoes: number } | null>(null);
+watch(entrada, (e) => {
+  if (e) instantaneo.value = { res: calcularBird(e), periodo: textoPeriodo(), observacoes: e.observacoes };
+}, { immediate: true });
+const res = computed(() => instantaneo.value?.res ?? null);
+const periodo = computed(() => instantaneo.value?.periodo ?? "");
+const observacoes = computed(() => instantaneo.value?.observacoes ?? 0);
 
 // ─── Pirâmide (SVG) ───────────────────────────────────────────────────────────
-const COR: Record<NivelBird["id"], [string, string]> = {
-  grave: ["#ef4444", "#7f1d1d"],
-  leve: ["#fb923c", "#c2410c"],
-  incidente: ["#fbbf24", "#b45309"],
-  desvio: ["#38bdf8", "#0369a1"],
+const COR: Record<IdNivel, [string, string]> = {
+  grave: ["#f87171", "#991b1b"],
+  leve: ["#fdba74", "#c2410c"],
+  incidente: ["#fde047", "#b45309"],
+  desvio: ["#7dd3fc", "#0369a1"],
 };
 const LARG = 520, ALT = 400, FAIXA = ALT / 4;
 const meia = (y: number) => (y / ALT) * (LARG / 2);
 
 const niveisSvg = computed(() =>
   (res.value?.niveis ?? []).map((n, i) => {
-    const y0 = i * FAIXA, y1 = (i + 1) * FAIXA;
     const c = LARG / 2;
+    const y0 = i * FAIXA + 8, y1 = (i + 1) * FAIXA - 8;
+    const e = 10; // recuo lateral: o traço da mesma cor arredonda os cantos
     const pontos = i === 0
-      ? `${c},${y0 + 2} ${c - meia(y1) + 3},${y1 - 2} ${c + meia(y1) - 3},${y1 - 2}`
-      : `${c - meia(y0) + 2},${y0 + 2} ${c + meia(y0) - 2},${y0 + 2} ${c + meia(y1) - 3},${y1 - 2} ${c - meia(y1) + 3},${y1 - 2}`;
-    const brilho = i === 0
-      ? `${c - 18},${y0 + 30} ${c},${y0 + 4} ${c + 18},${y0 + 30}`
-      : `${c - meia(y0) + 6},${y0 + 4} ${c + meia(y0) - 6},${y0 + 4}`;
-    return { id: n.id, valor: n.valor, cor1: COR[n.id][0], cor2: COR[n.id][1], pontos, brilho, yTexto: i === 0 ? y0 + 76 : y0 + 60 };
+      ? `${c},${y0 + 8} ${c - meia(y1) + e},${y1} ${c + meia(y1) - e},${y1}`
+      : `${c - meia(y0) + e},${y0} ${c + meia(y0) - e},${y0} ${c + meia(y1) - e},${y1} ${c - meia(y1) + e},${y1}`;
+    return {
+      id: n.id, nome: n.nome, valor: n.valor, resumo: n.detalhe.resumo,
+      cor1: COR[n.id][0], cor2: COR[n.id][1], pontos, yNum: i === 0 ? y0 + 62 : i * FAIXA + 52,
+    };
   }),
 );
 
@@ -366,8 +416,63 @@ const altPiramide = computed(() =>
   "Pirâmide de Bird: " + (res.value?.niveis ?? []).map((n) => `${n.nome} ${n.valor}`).join(", "),
 );
 
+// números que sobem até o valor (respeita "reduzir movimento")
+const exibidos = ref<number[]>([0, 0, 0, 0]);
+let raf = 0;
+const reduzMovimento = typeof matchMedia !== "undefined" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+watch(() => res.value?.niveis.map((n) => n.valor), (alvo) => {
+  if (!alvo) return;
+  cancelAnimationFrame(raf);
+  if (reduzMovimento) { exibidos.value = [...alvo]; return; }
+  const de = [...exibidos.value];
+  const t0 = performance.now();
+  const passo = (agora: number) => {
+    const p = Math.min(1, (agora - t0) / 800);
+    const f = 1 - Math.pow(1 - p, 3);
+    exibidos.value = alvo.map((v, i) => Math.round((de[i] ?? 0) + (v - (de[i] ?? 0)) * f));
+    if (p < 1) raf = requestAnimationFrame(passo);
+  };
+  raf = requestAnimationFrame(passo);
+}, { immediate: true });
+onBeforeUnmount(() => cancelAnimationFrame(raf));
+
+// resumo ao passar o mouse
+const pirRef = ref<HTMLElement | null>(null);
+const hover = ref<IdNivel | null>(null);
+const tipPos = reactive({ x: 0, y: 0 });
+const nivelAtivo = computed(() => res.value?.niveis.find((n) => n.id === hover.value) ?? null);
+const LARG_TIP = 272;
+
+function aoMover(e: PointerEvent, id: IdNivel) {
+  const r = pirRef.value?.getBoundingClientRect();
+  if (!r) return;
+  hover.value = id;
+  tipPos.x = e.clientX - r.left;
+  tipPos.y = e.clientY - r.top;
+}
+function ancora(i: number) {
+  const el = pirRef.value;
+  if (!el) return;
+  const k = el.clientWidth / LARG;
+  tipPos.x = el.clientWidth / 2 + meia((i + 0.5) * FAIXA) * k * 0.55;
+  tipPos.y = (i + 0.5) * FAIXA * k;
+}
+function aoFocar(id: IdNivel, i: number) { hover.value = id; ancora(i); }
+function aoLinha(id: IdNivel, i: number) { hover.value = id; ancora(i); }
+function aoSair() { hover.value = null; }
+
+const estiloTip = computed(() => {
+  const w = pirRef.value?.clientWidth ?? 0;
+  const h = pirRef.value?.clientHeight ?? 0;
+  let left = tipPos.x + 18;
+  if (left + LARG_TIP > w) left = tipPos.x - 18 - LARG_TIP;
+  left = Math.max(4, Math.min(left, Math.max(4, w - LARG_TIP - 4)));
+  const top = Math.max(8, Math.min(tipPos.y - 40, Math.max(8, h - 250)));
+  return { left: `${left}px`, top: `${top}px`, width: `${LARG_TIP}px` };
+});
+
 function textoRazao(n: NivelBird): string {
-  if (n.id === "grave") return n.valor > 0 ? "1" : "–";
+  if (n.id === "grave") return n.valor > 0 ? "1 : 1" : "–";
   return n.razao === null ? "–" : `1 : ${n.razao.toLocaleString("pt-BR", { maximumFractionDigits: 1 })}`;
 }
 function rotuloSituacao(s: NivelBird["situacao"]): string {
@@ -378,6 +483,7 @@ function legendaTema(l: TemaLinha["leitura"]): string {
     : l === "foco" ? "sinistros e desvios altos (foco prioritário)"
     : l === "preventivo" ? "desvios sem sinistro (a prevenção está atuando)" : "";
 }
+const legendasTema = computed(() => (res.value?.temas ?? []).filter((t) => t.leitura !== "neutro"));
 const rotuloSev: Record<Severidade, string> = { critico: "Crítico", alto: "Alto", medio: "Atenção", positivo: "Positivo", info: "Info" };
 
 // ─── KPIs ─────────────────────────────────────────────────────────────────────
@@ -396,77 +502,136 @@ const kpis = computed(() => {
 });
 
 // ─── Tabela por base ──────────────────────────────────────────────────────────
+type ChaveBase = keyof Pick<BaseLinha, "base" | "desvios" | "incidente" | "leve" | "grave" | "sinistros" | "desviosPorSinistro">;
+const colunas: { chave: ChaveBase; rotulo: string; num: boolean }[] = [
+  { chave: "base", rotulo: "Base", num: false },
+  { chave: "desvios", rotulo: "Desvios", num: false },
+  { chave: "incidente", rotulo: "Incidente", num: true },
+  { chave: "leve", rotulo: "Lesão leve", num: true },
+  { chave: "grave", rotulo: "Lesão grave", num: true },
+  { chave: "sinistros", rotulo: "Sinistros", num: true },
+  { chave: "desviosPorSinistro", rotulo: "Desvios / sinistro", num: true },
+];
+const ordem = reactive<{ chave: ChaveBase; dir: 1 | -1 }>({ chave: "sinistros", dir: -1 });
+function ordenar(chave: ChaveBase) {
+  if (ordem.chave === chave) ordem.dir = ordem.dir === 1 ? -1 : 1;
+  else { ordem.chave = chave; ordem.dir = chave === "base" ? 1 : -1; }
+}
+const basesOrd = computed(() => {
+  const k = ordem.chave;
+  return [...(res.value?.bases ?? [])].sort((a, b) => {
+    const va = a[k], vb = b[k];
+    if (va === null && vb === null) return 0;
+    if (va === null) return 1;
+    if (vb === null) return -1;
+    const c = typeof va === "string" ? va.localeCompare(vb as string, "pt-BR") : (va as number) - (vb as number);
+    return c * ordem.dir || a.base.localeCompare(b.base, "pt-BR");
+  });
+});
 const maxDesvios = computed(() => Math.max(0, ...(res.value?.bases ?? []).map((b) => b.desvios)));
+function filtrarBase(b: string) {
+  const atual = valores(filters.base);
+  filters.base = atual.length === 1 && atual[0] === b ? "Todos" : b;
+}
 
 // ─── Gráficos ─────────────────────────────────────────────────────────────────
 const nomeMes = (m: number) => meses[m - 1]?.label ?? String(m);
 const tip = () => ({
-  backgroundColor: chartInk.tipBg, borderColor: chartInk.tipBorder, textStyle: { color: chartInk.tipText, fontSize: 12 },
+  backgroundColor: chartInk.tipBg, borderColor: chartInk.tipBorder, borderWidth: 1, padding: [10, 12],
+  textStyle: { color: chartInk.tipText, fontSize: 12 }, extraCssText: "border-radius:12px;box-shadow:0 12px 30px -10px rgba(0,0,0,.45);",
 });
+const cinza = () => ({ color: chartInk.muted, fontSize: 11 });
+
+interface PontoTip { marker: string; seriesName: string; value: number; axisValueLabel?: string; dataIndex: number }
 
 const opMensal = computed(() => {
   const m = res.value?.mensal ?? [];
   return {
-    animationDuration: 500,
-    tooltip: { trigger: "axis", axisPointer: { type: "shadow" }, ...tip() },
-    legend: { top: 0, textStyle: { color: chartInk.muted, fontSize: 11 }, itemWidth: 12, itemHeight: 8 },
+    animationDuration: 700,
+    animationEasing: "cubicOut" as const,
+    animationDelay: (i: number) => i * 55,
+    tooltip: {
+      trigger: "axis", axisPointer: { type: "shadow", shadowStyle: { color: "rgba(148,163,184,.14)" } }, ...tip(),
+      formatter: (ps: PontoTip[]) =>
+        `<b>${ps[0]?.axisValueLabel ?? ""}</b><br/>` + ps.map((p) => `${p.marker} ${p.seriesName}: <b>${fmtN(p.value)}</b>`).join("<br/>"),
+    },
+    legend: { top: 0, icon: "roundRect", textStyle: cinza(), itemWidth: 14, itemHeight: 8, itemGap: 16 },
     grid: { left: 8, right: 8, top: 40, bottom: 4, containLabel: true },
-    xAxis: { type: "category", data: m.map((x) => nomeMes(x.mes)), axisLine: { lineStyle: { color: chartInk.split } }, axisTick: { show: false }, axisLabel: { color: chartInk.muted, fontSize: 11 } },
+    xAxis: { type: "category", data: m.map((x) => nomeMes(x.mes)), axisLine: { lineStyle: { color: chartInk.split } }, axisTick: { show: false }, axisLabel: cinza() },
     yAxis: [
       { type: "value", axisLabel: { show: false }, splitLine: { show: false } },
       { type: "value", minInterval: 1, axisLabel: { show: false }, splitLine: { show: false } },
     ],
     series: [
       {
-        name: "Desvios", type: "bar", yAxisIndex: 0, data: m.map((x) => x.desvios), barMaxWidth: 34,
-        itemStyle: { borderRadius: [6, 6, 0, 0], color: { type: "linear", x: 0, y: 0, x2: 0, y2: 1, colorStops: [{ offset: 0, color: "#38bdf8" }, { offset: 1, color: "#0369a1" }] } },
+        name: "Desvios", type: "bar", yAxisIndex: 0, data: m.map((x) => x.desvios), barMaxWidth: 36, cursor: "pointer",
+        itemStyle: { borderRadius: [8, 8, 2, 2], color: { type: "linear", x: 0, y: 0, x2: 0, y2: 1, colorStops: [{ offset: 0, color: "#7dd3fc" }, { offset: 1, color: "#0369a1" }] } },
+        emphasis: { itemStyle: { shadowBlur: 18, shadowColor: "rgba(14,165,233,.55)" } },
         label: { show: true, position: "top", color: chartInk.muted, fontSize: 10.5, formatter: (p: { value: number }) => (p.value ? fmtN(p.value) : "") },
       },
       {
-        name: "Sinistros", type: "line", yAxisIndex: 1, data: m.map((x) => x.sinistros), smooth: true, symbolSize: 8,
-        lineStyle: { width: 3, color: "#f59e0b" }, itemStyle: { color: "#f59e0b", borderColor: "#fff", borderWidth: 1.5 },
+        name: "Sinistros", type: "line", yAxisIndex: 1, data: m.map((x) => x.sinistros), smooth: true, symbolSize: 9, cursor: "pointer",
+        lineStyle: { width: 3.5, color: "#f59e0b", shadowBlur: 10, shadowColor: "rgba(245,158,11,.5)" },
+        itemStyle: { color: "#f59e0b", borderColor: "#fff", borderWidth: 2 },
+        areaStyle: { color: { type: "linear", x: 0, y: 0, x2: 0, y2: 1, colorStops: [{ offset: 0, color: "rgba(245,158,11,.30)" }, { offset: 1, color: "rgba(245,158,11,0)" }] } },
+        emphasis: { focus: "series", scale: 1.4 },
         label: { show: true, position: "top", color: "#d97706", fontWeight: 700, fontSize: 11, formatter: (p: { value: number }) => (p.value ? String(p.value) : "") },
       },
       {
-        name: "Lesões graves", type: "line", yAxisIndex: 1, data: m.map((x) => x.graves), symbol: "diamond", symbolSize: 11,
-        lineStyle: { width: 2, color: "#dc2626", type: "dashed" }, itemStyle: { color: "#dc2626", borderColor: "#fff", borderWidth: 1.5 },
+        name: "Lesões graves", type: "line", yAxisIndex: 1, data: m.map((x) => x.graves), symbol: "diamond", symbolSize: 13, cursor: "pointer",
+        lineStyle: { width: 2.5, color: "#dc2626", type: "dashed" }, itemStyle: { color: "#dc2626", borderColor: "#fff", borderWidth: 2 },
+        emphasis: { focus: "series", scale: 1.4 },
         label: { show: true, position: "bottom", color: "#dc2626", fontWeight: 700, fontSize: 11, formatter: (p: { value: number }) => (p.value ? String(p.value) : "") },
       },
     ],
   };
 });
 
+function aoClicarMes(p: { componentType?: string; name?: string }) {
+  if (p.componentType !== "series") return;
+  const idx = meses.findIndex((x) => x.label === p.name);
+  if (idx < 0) return;
+  const alvo = String(idx + 1);
+  const atual = mesesEscolhidos.value;
+  filters.mes = atual.length === 1 && atual[0] === idx + 1 ? "Todos" : alvo;
+}
+
 const opTemas = computed(() => {
-  const t = [...(res.value?.temas ?? [])].reverse();
+  const t = res.value?.temas ?? [];
+  const maxPct = Math.max(0.05, ...t.flatMap((x) => [x.pctSinistros, x.pctDesvios]));
+  const rotulo = (pctv: number, n: number) => (n ? `${Math.round(pctv * 100)}% · ${fmtN(n)}` : "");
   return {
-    animationDuration: 500,
+    animationDuration: 700,
+    animationEasing: "cubicOut" as const,
+    animationDelay: (i: number) => i * 70,
     tooltip: {
-      trigger: "axis", axisPointer: { type: "shadow" }, ...tip(),
-      formatter: (ps: { dataIndex: number }[]) => {
+      trigger: "axis", axisPointer: { type: "shadow", shadowStyle: { color: "rgba(148,163,184,.14)" } }, ...tip(),
+      formatter: (ps: PontoTip[]) => {
         const l = t[ps[0]?.dataIndex ?? 0];
         if (!l) return "";
-        return `<b>${l.nome}</b><br/>Sinistros: ${fmtN(l.sinistros)} (${Math.round(l.pctSinistros * 100)}%)<br/>Desvios: ${fmtN(l.desvios)} (${Math.round(l.pctDesvios * 100)}%)`;
+        return `<b>${l.nome}</b><br/>Sinistros: <b>${fmtN(l.sinistros)}</b> (${Math.round(l.pctSinistros * 100)}%)<br/>Desvios: <b>${fmtN(l.desvios)}</b> (${Math.round(l.pctDesvios * 100)}%)`
+          + (l.leitura === "ponto-cego" ? "<br/><span style='color:#f87171'>Ponto cego: muito sinistro, pouco desvio</span>" : l.leitura === "foco" ? "<br/><span style='color:#fbbf24'>Foco prioritário</span>" : "");
       },
     },
-    legend: { top: 0, textStyle: { color: chartInk.muted, fontSize: 11 }, itemWidth: 12, itemHeight: 8 },
-    grid: { left: 8, right: 8, top: 34, bottom: 4, containLabel: false },
-    xAxis: { type: "value", axisLabel: { show: false }, splitLine: { show: false }, max: 1, min: -1 },
-    yAxis: { type: "category", data: t.map((x) => x.nome), axisLine: { show: false }, axisTick: { show: false }, axisLabel: { show: false } },
+    legend: { top: 0, icon: "roundRect", textStyle: cinza(), itemWidth: 14, itemHeight: 8, itemGap: 16 },
+    grid: { left: 8, right: 70, top: 36, bottom: 4, containLabel: true },
+    xAxis: { type: "value", axisLabel: { show: false }, splitLine: { show: false }, max: maxPct * 1.15 },
+    yAxis: {
+      type: "category", inverse: true, data: t.map((x) => x.nome), axisLine: { show: false }, axisTick: { show: false },
+      axisLabel: { color: chartInk.axis, fontSize: 12, fontWeight: 600, width: 130, overflow: "break" },
+    },
     series: [
       {
-        name: "% dos sinistros", type: "bar", stack: "x", data: t.map((x) => -x.pctSinistros), barWidth: 22,
-        itemStyle: { color: "#ef4444", borderRadius: [6, 0, 0, 6] },
-        label: { show: true, position: "insideLeft", color: "#fff", fontSize: 11, fontWeight: 700, formatter: (p: { dataIndex: number }) => { const l = t[p.dataIndex]; return l && l.sinistros ? `${Math.round(l.pctSinistros * 100)}%` : ""; } },
+        name: "Sinistros", type: "bar", data: t.map((x) => x.pctSinistros), barWidth: 13, barGap: "25%", cursor: "default",
+        itemStyle: { borderRadius: [0, 8, 8, 0], color: { type: "linear", x: 0, y: 0, x2: 1, y2: 0, colorStops: [{ offset: 0, color: "#b91c1c" }, { offset: 1, color: "#f87171" }] } },
+        emphasis: { itemStyle: { shadowBlur: 14, shadowColor: "rgba(239,68,68,.55)" } },
+        label: { show: true, position: "right", color: "#ef4444", fontWeight: 700, fontSize: 11, formatter: (p: { dataIndex: number }) => rotulo(t[p.dataIndex]?.pctSinistros ?? 0, t[p.dataIndex]?.sinistros ?? 0) },
       },
       {
-        name: "% dos desvios", type: "bar", stack: "x", data: t.map((x) => x.pctDesvios), barWidth: 22,
-        itemStyle: { color: "#0ea5e9", borderRadius: [0, 6, 6, 0] },
-        label: { show: true, position: "insideRight", color: "#fff", fontSize: 11, fontWeight: 700, formatter: (p: { dataIndex: number }) => { const l = t[p.dataIndex]; return l && l.desvios ? `${Math.round(l.pctDesvios * 100)}%` : ""; } },
-      },
-      {
-        // nome do tema no centro, sobre o eixo
-        name: "tema", type: "bar", stack: "x", data: t.map(() => 0), silent: true, tooltip: { show: false }, legendHoverLink: false,
-        label: { show: true, position: "top", offset: [0, -2], color: chartInk.muted, fontSize: 11, fontWeight: 600, formatter: (p: { dataIndex: number }) => t[p.dataIndex]?.nome ?? "" },
+        name: "Desvios", type: "bar", data: t.map((x) => x.pctDesvios), barWidth: 13, cursor: "default",
+        itemStyle: { borderRadius: [0, 8, 8, 0], color: { type: "linear", x: 0, y: 0, x2: 1, y2: 0, colorStops: [{ offset: 0, color: "#0369a1" }, { offset: 1, color: "#38bdf8" }] } },
+        emphasis: { itemStyle: { shadowBlur: 14, shadowColor: "rgba(14,165,233,.55)" } },
+        label: { show: true, position: "right", color: "#0ea5e9", fontWeight: 700, fontSize: 11, formatter: (p: { dataIndex: number }) => rotulo(t[p.dataIndex]?.pctDesvios ?? 0, t[p.dataIndex]?.desvios ?? 0) },
       },
     ],
   };
@@ -493,6 +658,7 @@ $brand: #8B1C2B;
   &--ok { background: radial-gradient(900px 300px at 90% -20%, rgba(255,255,255,.14), transparent 60%), linear-gradient(135deg, #14532d 0%, #052e16 100%); box-shadow: 0 20px 44px -18px rgba(20, 83, 45, .55); }
   &--alerta { background: radial-gradient(900px 300px at 90% -20%, rgba(255,255,255,.14), transparent 60%), linear-gradient(135deg, #92400e 0%, #451a03 100%); box-shadow: 0 20px 44px -18px rgba(146, 64, 14, .55); }
   &__main { flex: 1 1 480px; min-width: 0; }
+  &__acoes { display: flex; gap: 10px; flex-wrap: wrap; }
   &__eyebrow { display: inline-flex; align-items: center; gap: 6px; font-size: 11px; letter-spacing: .12em; text-transform: uppercase; font-weight: 700; opacity: .85; }
   &__title { margin: 8px 0 8px; font-size: clamp(22px, 2.4vw, 32px); line-height: 1.2; font-weight: 800; letter-spacing: -.01em; }
   &__text { margin: 0; font-size: 14px; opacity: .9; }
@@ -507,21 +673,47 @@ $brand: #8B1C2B;
 
 // ── Pirâmide ──────────────────────────────────────────────────────────────────
 .pb-pir__grid { display: grid; grid-template-columns: minmax(280px, 1fr) minmax(0, 1.15fr); gap: 24px; align-items: stretch; @media (max-width: 960px) { grid-template-columns: 1fr; } }
-.pb-svg { width: 100%; height: auto; display: block; align-self: start;
-  &__faixa { stroke: var(--pb-card, #fff); stroke-width: 3; stroke-linejoin: round; }
-  &__brilho polyline { stroke: rgba(255, 255, 255, .45); stroke-width: 1.5; stroke-linecap: round; }
-  &__num { fill: #fff; font-size: 34px; font-weight: 800; font-variant-numeric: tabular-nums; paint-order: stroke; stroke: rgba(0, 0, 0, .22); stroke-width: 3px;
-    &--topo { font-size: 28px; } } }
+.pb-pirwrap { position: relative; align-self: start; }
+.pb-svg { width: 100%; height: auto; display: block; overflow: visible; }
+.pb-banda { cursor: pointer; outline: none; transform-box: fill-box; transform-origin: center; transition: transform .25s cubic-bezier(.2, .8, .2, 1), opacity .25s ease, filter .25s ease;
+  animation: pb-sobe .7s cubic-bezier(.2, .8, .2, 1) both; animation-delay: calc(var(--i) * 110ms);
+  &__forma { stroke-width: 10; stroke-linejoin: round; }
+  &__vidro { pointer-events: none; stroke: none; }
+  &__num { fill: #fff; font-size: 36px; font-weight: 800; font-variant-numeric: tabular-nums; pointer-events: none; paint-order: stroke; stroke: rgba(0, 0, 0, .25); stroke-width: 3px; stroke-linejoin: round;
+    &--topo { font-size: 28px; } }
+  &__rot { fill: rgba(255, 255, 255, .88); font-size: 10.5px; font-weight: 800; letter-spacing: .14em; pointer-events: none; paint-order: stroke; stroke: rgba(0, 0, 0, .25); stroke-width: 2px; }
+  &--grave.pb-banda--on, &--grave:focus-visible { filter: drop-shadow(0 0 16px rgba(239, 68, 68, .75)); }
+  &--leve.pb-banda--on, &--leve:focus-visible { filter: drop-shadow(0 0 16px rgba(249, 115, 22, .75)); }
+  &--incidente.pb-banda--on, &--incidente:focus-visible { filter: drop-shadow(0 0 16px rgba(234, 179, 8, .75)); }
+  &--desvio.pb-banda--on, &--desvio:focus-visible { filter: drop-shadow(0 0 16px rgba(14, 165, 233, .75)); }
+  &--on, &:focus-visible { transform: scale(1.035); } }
+.pb-svg--hover .pb-banda:not(.pb-banda--on) { opacity: .42; }
+@keyframes pb-sobe { from { opacity: 0; transform: translateY(18px) scale(.94); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .pb-banda { animation: none; transition: none; } }
+
+.pb-tip { position: absolute; z-index: 5; padding: 12px 14px; border-radius: 14px; color: #f8fafc; background: rgba(15, 18, 26, .96); border: 1px solid rgba(148, 163, 184, .28);
+  box-shadow: 0 18px 40px -12px rgba(0, 0, 0, .6); pointer-events: none; font-size: 12.5px; line-height: 1.45; backdrop-filter: blur(6px); animation: pb-tip .14s ease-out;
+  &__topo { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; b { font-size: 14.5px; } }
+  &__dot { width: 10px; height: 10px; border-radius: 50%; background: #94a3b8;
+    &--grave { background: #ef4444; } &--leve { background: #f97316; } &--incidente { background: #eab308; } &--desvio { background: #0ea5e9; } }
+  &__resumo { margin-top: 4px; color: #cbd5e1; }
+  &__razao { display: flex; gap: 16px; margin: 8px 0 2px; padding: 6px 0; border-top: 1px solid rgba(148, 163, 184, .22); border-bottom: 1px solid rgba(148, 163, 184, .22); color: #94a3b8; font-size: 11.5px; b { color: #f8fafc; font-size: 13.5px; margin-left: 4px; font-variant-numeric: tabular-nums; } }
+  &__bloco { margin-top: 7px; }
+  &__rot { font-size: 10px; text-transform: uppercase; letter-spacing: .08em; font-weight: 800; color: #94a3b8; }
+  &__item { color: #e2e8f0; } }
+@keyframes pb-tip { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+
 .pb-lvls { display: grid; grid-template-rows: repeat(4, 1fr); gap: 0; @media (max-width: 960px) { gap: 10px; } }
-.pb-lvl { --c: 148, 163, 184; display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 8px 14px; border: 1px solid rgba(var(--c), .35); border-radius: 12px; background: rgba(var(--c), .09); margin: 4px 0; flex-wrap: wrap;
+.pb-lvl { --c: 148, 163, 184; display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 8px 14px; border: 1px solid rgba(var(--c), .35); border-radius: 12px; background: rgba(var(--c), .09); margin: 4px 0; flex-wrap: wrap; transition: background .2s ease, border-color .2s ease, transform .2s ease;
   &::before { content: ""; flex: none; width: 12px; height: 12px; border-radius: 50%; background: rgb(var(--c)); }
   &--grave { --c: 220, 38, 38; } &--leve { --c: 234, 88, 12; } &--incidente { --c: 217, 119, 6; } &--desvio { --c: 2, 132, 199; }
+  &--on { background: rgba(var(--c), .2); border-color: rgba(var(--c), .8); transform: translateX(4px); }
   &__corpo { min-width: 150px; flex: 1 1 160px; }
   &__tag { font-size: 10.5px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--poc-muted); }
   &__nome { font-size: 16px; font-weight: 800; line-height: 1.2; }
   &__desc { font-size: 12px; color: var(--poc-muted); line-height: 1.35; }
   &__num { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; justify-content: flex-end; }
-  &__real, &__ref { display: flex; flex-direction: column; align-items: flex-end; line-height: 1.15;
+  &__tot, &__real, &__ref { display: flex; flex-direction: column; align-items: flex-end; line-height: 1.15;
     span { font-size: 10px; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; color: var(--poc-muted); }
     b { font-size: 17px; font-weight: 800; font-variant-numeric: tabular-nums; white-space: nowrap; } }
   &__ref b { color: var(--poc-muted); font-weight: 700; } }
@@ -531,7 +723,8 @@ $brand: #8B1C2B;
 
 // ── KPIs ──────────────────────────────────────────────────────────────────────
 .pb-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 14px; }
-.pb-kpi { display: flex; gap: 12px; align-items: center; padding: 14px 16px; border-radius: var(--card-radius); border: 1px solid var(--card-border); box-shadow: var(--card-shadow); background: var(--pb-card, #fff);
+.pb-kpi { display: flex; gap: 12px; align-items: center; padding: 14px 16px; border-radius: var(--card-radius); border: 1px solid var(--card-border); box-shadow: var(--card-shadow); background: var(--pb-card, #fff); transition: transform .2s ease;
+  &:hover { transform: translateY(-2px); }
   &__ic { padding: 9px; border-radius: 12px; background: rgba(148, 163, 184, .16); color: var(--poc-muted); box-sizing: content-box; }
   &__lbl { font-size: 11px; text-transform: uppercase; letter-spacing: .07em; font-weight: 700; color: var(--poc-muted); }
   &__val { font-size: 26px; font-weight: 800; line-height: 1.15; font-variant-numeric: tabular-nums; }
@@ -542,26 +735,30 @@ $brand: #8B1C2B;
 
 // ── Gráficos ──────────────────────────────────────────────────────────────────
 .pb-duo { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; @media (max-width: 1100px) { grid-template-columns: 1fr; } }
-.pb-chart { height: 330px; width: 100%; }
+.pb-chart { height: 340px; width: 100%; }
 .pb-leg { list-style: none; margin: 10px 0 0; padding: 0; display: flex; flex-direction: column; gap: 5px; font-size: 12.5px; line-height: 1.4;
-  li { padding-left: 10px; border-left: 3px solid #94a3b8; }
-  &__ponto-cego { border-left-color: #dc2626 !important; } &__foco { border-left-color: #d97706 !important; } &__preventivo { border-left-color: #16a34a !important; } }
+  li { display: flex; gap: 8px; align-items: baseline; &::before { content: ""; flex: none; width: 8px; height: 8px; border-radius: 50%; background: #94a3b8; transform: translateY(-1px); } }
+  &__ponto-cego::before { background: #dc2626 !important; } &__foco::before { background: #d97706 !important; } &__preventivo::before { background: #16a34a !important; } }
 
 // ── Tabela por base ───────────────────────────────────────────────────────────
 .pb-tab { display: flex; flex-direction: column; overflow-x: auto;
-  &__row { display: grid; grid-template-columns: 70px minmax(180px, 2.2fr) repeat(5, minmax(80px, 1fr)); gap: 12px; align-items: center; padding: 9px 4px; border-bottom: 1px solid var(--card-border); font-size: 13.5px; min-width: 640px;
+  &__row { display: grid; grid-template-columns: 70px minmax(180px, 2.2fr) repeat(5, minmax(80px, 1fr)); gap: 12px; align-items: center; padding: 9px 4px; border-bottom: 1px solid var(--card-border); font-size: 13.5px; min-width: 640px; transition: background .15s ease;
+    &:not(&--head):hover { background: rgba(148, 163, 184, .1); }
     &--head { font-size: 10.5px; text-transform: uppercase; letter-spacing: .07em; font-weight: 800; color: var(--poc-muted); } }
-  &__base { font-weight: 800; }
+  &__base { font: inherit; font-weight: 800; text-align: left; background: none; border: 0; padding: 2px 0; color: inherit; cursor: pointer; text-decoration: underline dotted; text-underline-offset: 3px; &:hover { color: $brand; } }
   &__barra { position: relative; display: flex; align-items: center; height: 24px; border-radius: 8px; background: rgba(148, 163, 184, .12); overflow: hidden;
     b { position: relative; padding-left: 10px; font-variant-numeric: tabular-nums; } }
-  &__fill { position: absolute; inset: 0 auto 0 0; border-radius: 8px; background: linear-gradient(90deg, rgba(56, 189, 248, .55), rgba(3, 105, 161, .55)); } }
+  &__fill { position: absolute; inset: 0 auto 0 0; border-radius: 8px; background: linear-gradient(90deg, rgba(56, 189, 248, .55), rgba(3, 105, 161, .55)); transition: width .5s cubic-bezier(.2, .8, .2, 1); } }
+.pb-th { display: inline-flex; align-items: center; gap: 3px; font: inherit; text-transform: inherit; letter-spacing: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; text-align: left;
+  &.pb-n { justify-content: center; } &:hover, &--on { color: $brand; } }
 .pb-n { text-align: center; font-variant-numeric: tabular-nums; em { color: var(--poc-muted); font-style: normal; } }
 .pb-pt { display: inline-grid; place-items: center; min-width: 26px; height: 24px; padding: 0 8px; border-radius: 999px; font-style: normal; font-weight: 800; font-size: 12.5px; color: #fff;
   &--grave { background: #dc2626; } &--leve { background: #ea580c; } &--incidente { background: #d97706; } }
 
 // ── Insights ──────────────────────────────────────────────────────────────────
 .pb-ins { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; @media (max-width: 1000px) { grid-template-columns: 1fr; }
-  &__card { padding: 16px 18px; border-radius: var(--card-radius); border: 1px solid rgba(var(--c), .45); box-shadow: var(--card-shadow); background: var(--pb-card, #fff); display: flex; flex-direction: column; gap: 8px; --c: 100, 116, 139;
+  &__card { padding: 16px 18px; border-radius: var(--card-radius); border: 1px solid rgba(var(--c), .45); box-shadow: var(--card-shadow); background: var(--pb-card, #fff); display: flex; flex-direction: column; gap: 8px; --c: 100, 116, 139; transition: transform .2s ease, box-shadow .2s ease;
+    &:hover { transform: translateY(-2px); box-shadow: 0 14px 30px -14px rgba(var(--c), .55); }
     h3 { margin: 0; font-size: 15.5px; font-weight: 800; line-height: 1.35; }
     ul { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px; font-size: 13px; line-height: 1.5; }
     &--critico { --c: 225, 29, 72; } &--alto { --c: 249, 115, 22; } &--medio { --c: 202, 138, 4; } &--positivo { --c: 22, 163, 74; } }
@@ -585,7 +782,8 @@ $brand: #8B1C2B;
   :global(.q-header), :global(.q-drawer), :global(.q-drawer-container), :global(.drawer-toggle), :global(.filter-bar) { display: none !important; }
   :global(.q-page-container) { padding: 0 !important; }
   .pb-wrap { max-width: none; padding: 0; }
-  .pb-btn { display: none !important; }
+  .pb-hero__acoes, .pb-tip { display: none !important; }
+  .pb-banda { animation: none; }
   .pb-metodo { display: block; }
   .pb-card, .pb-kpi, .pb-ins__card { break-inside: avoid; box-shadow: none; }
 }

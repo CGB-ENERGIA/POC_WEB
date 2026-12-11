@@ -48,6 +48,12 @@ export interface EntradaBird {
   ultimoMes: number;
 }
 
+/** Bloco do resumo que aparece ao passar o mouse sobre um nível da pirâmide. */
+export interface DetalheBird {
+  resumo: string;
+  blocos: { rotulo: string; itens: string[] }[];
+}
+
 export interface NivelBird {
   id: IdNivel;
   nome: string;
@@ -57,6 +63,7 @@ export interface NivelBird {
   /** Quantos deste nível para cada lesão grave (null sem lesão grave no período). */
   razao: number | null;
   situacao: "acima" | "proxima" | "abaixo" | "sem-topo";
+  detalhe: DetalheBird;
 }
 
 export interface TemaLinha {
@@ -153,6 +160,15 @@ const plural = (n: number, um: string, varios: string) => (n === 1 ? um : varios
 const ORDEM_SEV: Record<Severidade, number> = { critico: 0, alto: 1, medio: 2, positivo: 3, info: 4 };
 const NOME_MES = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
 
+/** Os `n` itens mais frequentes, como "texto (quantidade)". */
+function maisFrequentes(valores: string[], n = 3): string[] {
+  const m = new Map<string, number>();
+  for (const v of valores) if (v) m.set(v, (m.get(v) ?? 0) + 1);
+  return [...m.entries()].sort((a, b) => b[1] - a[1]).slice(0, n).map(([k, q]) => `${k} (${q.toLocaleString("pt-BR")})`);
+}
+/** "CONTATO COM ELETRICIDADE" → "Contato com eletricidade". */
+const capitalizar = (s: string) => { const t = s.trim().toLowerCase(); return t.charAt(0).toUpperCase() + t.slice(1); };
+
 // ─── Cálculo ─────────────────────────────────────────────────────────────────────
 
 export function calcularBird(e: EntradaBird): ResultadoBird {
@@ -171,11 +187,44 @@ export function calcularBird(e: EntradaBird): ResultadoBird {
   };
   const razaoDe = (v: number) => (grave > 0 ? v / grave : null);
 
+  const detalheSinistro = (nivel: SinistroN["nivel"], rotulo: string): DetalheBird => {
+    const lista = e.sinistros.filter((s) => s.nivel === nivel);
+    const fatal = lista.filter((s) => s.fatal).length;
+    const blocos: DetalheBird["blocos"] = [];
+    if (fatal) blocos.push({ rotulo: "Fatais", itens: [n0(fatal)] });
+    const nat = maisFrequentes(lista.map((s) => capitalizar(s.caracteristica)));
+    if (nat.length) blocos.push({ rotulo: "Natureza mais comum", itens: nat });
+    const bs = maisFrequentes(lista.map((s) => s.base));
+    if (bs.length) blocos.push({ rotulo: "Bases", itens: bs });
+    return {
+      resumo: lista.length
+        ? `${n0(lista.length)} ${rotulo} · ${pct(totalSinistros ? lista.length / totalSinistros : 0)} dos sinistros`
+        : `Nenhum registro de ${rotulo} no período`,
+      blocos,
+    };
+  };
+  const detalheDesvio = (): DetalheBird => {
+    const graves = e.desvios.filter((d) => d.grave).length;
+    const blocos: DetalheBird["blocos"] = [];
+    if (totalDesvios) {
+      blocos.push({ rotulo: "Gravidade alta", itens: [`${n0(graves)} (${pct(graves / totalDesvios)})`] });
+      if (e.tzOcorrencias.length) blocos.push({ rotulo: "Tolerância Zero", itens: [n0(e.tzOcorrencias.length)] });
+      blocos.push({ rotulo: "Temas com mais desvios", itens: maisFrequentes(e.desvios.map((d) => NOME_TEMA[d.tema])) });
+      blocos.push({ rotulo: "Bases", itens: maisFrequentes(e.desvios.map((d) => d.base)) });
+    }
+    return {
+      resumo: totalDesvios
+        ? `${n0(totalDesvios)} desvios${e.observacoes ? ` · ${n1(totalDesvios / e.observacoes)} por checklist` : ""}`
+        : "Nenhum desvio no período",
+      blocos,
+    };
+  };
+
   const niveis: NivelBird[] = [
-    { id: "grave", nome: "Lesão grave", descricao: "Acidente fatal ou com afastamento", valor: grave, referencia: 1, razao: grave > 0 ? 1 : null, situacao: grave > 0 ? "acima" : "sem-topo" },
-    { id: "leve", nome: "Lesão leve", descricao: "Acidente sem afastamento", valor: leve, referencia: 10, razao: razaoDe(leve), situacao: situacao(razaoDe(leve), 10) },
-    { id: "incidente", nome: "Incidente", descricao: "Ocorrência sem lesão (dano material, quase-acidente)", valor: incidente, referencia: 30, razao: razaoDe(incidente), situacao: situacao(razaoDe(incidente), 30) },
-    { id: "desvio", nome: "Desvio", descricao: "Não conformidade observada em checklist", valor: totalDesvios, referencia: 600, razao: razaoDe(totalDesvios), situacao: situacao(razaoDe(totalDesvios), 600) },
+    { id: "grave", nome: "Lesão grave", descricao: "Acidente fatal ou com afastamento", valor: grave, referencia: 1, razao: grave > 0 ? 1 : null, situacao: grave > 0 ? "acima" : "sem-topo", detalhe: detalheSinistro("grave", plural(grave, "lesão grave", "lesões graves")) },
+    { id: "leve", nome: "Lesão leve", descricao: "Acidente sem afastamento", valor: leve, referencia: 10, razao: razaoDe(leve), situacao: situacao(razaoDe(leve), 10), detalhe: detalheSinistro("leve", plural(leve, "lesão leve", "lesões leves")) },
+    { id: "incidente", nome: "Incidente", descricao: "Ocorrência sem lesão (dano material, quase-acidente)", valor: incidente, referencia: 30, razao: razaoDe(incidente), situacao: situacao(razaoDe(incidente), 30), detalhe: detalheSinistro("incidente", plural(incidente, "incidente", "incidentes")) },
+    { id: "desvio", nome: "Desvio", descricao: "Não conformidade observada em checklist", valor: totalDesvios, referencia: 600, razao: razaoDe(totalDesvios), situacao: situacao(razaoDe(totalDesvios), 600), detalhe: detalheDesvio() },
   ];
 
   // ── Temas (cruzamento desvio × sinistro) ──
@@ -251,7 +300,7 @@ export function calcularBird(e: EntradaBird): ResultadoBird {
       id: "fatal", severidade: "critico", eixo: "Lesão grave",
       titulo: `${n0(fatais)} acidente${fatais > 1 ? "s" : ""} fatal${fatais > 1 ? "is" : ""} no período`,
       evidencias: [
-        `${n0(grave)} lesão${grave > 1 ? "ões" : ""} grave${grave > 1 ? "s" : ""} no total (fatal ou com afastamento).`,
+        `${n0(grave)} ${plural(grave, "lesão grave", "lesões graves")} no total (fatal ou com afastamento).`,
         razaoBase !== null ? `Havia ${n0(razaoBase)} desvios observados para cada lesão grave.` : "",
       ].filter(Boolean),
       acao: "Investigação formal com análise de causa raiz, preservação das evidências e verificação do mesmo controle em todas as frentes em até 7 dias.",
