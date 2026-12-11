@@ -583,6 +583,7 @@ import {
 } from "@/lib/dashboard";
 import { useAuth } from "@/composables/useAuth";
 import { usePapel } from "@/composables/usePapel";
+import { supabase } from "@/lib/supabase";
 
 // ─── R2 upload ────────────────────────────────────────────────────────────────
 const R2_UPLOAD_URL = (import.meta.env.VITE_R2_UPLOAD_URL as string ?? "").replace(/\/$/, "");
@@ -967,6 +968,27 @@ function abrirDetalhe(sub: SubRow, nc: NcRow) {
 const { user } = useAuth();
 const { isEditor } = usePapel();
 
+// Toda liderança (supervisor, coordenador, gerente, líder, encarregado, fiscal) pode resolver pendências,
+// mesmo com o perfil de visualização do painel. A função vem do cadastro, pela matrícula vinculada à conta.
+const minhasMatriculas = ref<string[]>([]);
+const semZeros = (m: string | null | undefined) => String(m ?? "").trim().replace(/^0+/, "");
+const FUNCAO_LIDERANCA = /supervisor|coordenador|gerente|lider|encarregado|fiscal/;
+const ehLideranca = computed(() => {
+  const minhas = new Set(minhasMatriculas.value.map(semZeros));
+  if (!minhas.size) return false;
+  return employees.value.some(
+    (e) => minhas.has(semZeros(e.matricula)) && FUNCAO_LIDERANCA.test(foldName(e.funcao ?? "")),
+  );
+});
+const podeResolver = computed(() => isEditor.value || ehLideranca.value);
+
+onMounted(async () => {
+  try {
+    const { data, error } = await supabase.rpc("minhas_matriculas" as never);
+    if (!error) minhasMatriculas.value = (data ?? []) as unknown as string[];
+  } catch { /* sem vínculo: segue só com o perfil do painel */ }
+});
+
 // ─── Form de resolução ────────────────────────────────────────────────────────
 const fotoInput = ref<HTMLInputElement | null>(null);
 const resolverForm = reactive({
@@ -1003,7 +1025,7 @@ function cancelarOuFechar() {
 
 async function resolverNc() {
   if (!detalhe.value || !user.value?.email) return;
-  if (!isEditor.value) {
+  if (!podeResolver.value) {
     resolverForm.error = "Seu perfil permite apenas visualizar.";
     return;
   }
