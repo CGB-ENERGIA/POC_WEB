@@ -973,12 +973,23 @@ const { isEditor } = usePapel();
 const minhasMatriculas = ref<string[]>([]);
 const semZeros = (m: string | null | undefined) => String(m ?? "").trim().replace(/^0+/, "");
 const FUNCAO_LIDERANCA = /supervisor|coordenador|gerente|lider|encarregado|fiscal/;
+const ehFuncaoLideranca = (f: string | null | undefined) => FUNCAO_LIDERANCA.test(foldName(f ?? ""));
 const ehLideranca = computed(() => {
+  // 1) pela matrícula vinculada à conta (inclui as matrículas antigas da mesma pessoa)
   const minhas = new Set(minhasMatriculas.value.map(semZeros));
-  if (!minhas.size) return false;
-  return employees.value.some(
-    (e) => minhas.has(semZeros(e.matricula)) && FUNCAO_LIDERANCA.test(foldName(e.funcao ?? "")),
-  );
+  if (minhas.size && employees.value.some(
+    (e) => [e.matricula, ...(e.aliasMatriculas ?? [])].some((m) => minhas.has(semZeros(m))) && ehFuncaoLideranca(e.funcao),
+  )) return true;
+  // 2) conta sem matrícula vinculada: reconhece pelo e-mail (nome.sobrenome@...) quando ele aponta para UMA única
+  //    pessoa do cadastro e essa pessoa é liderança. Ambíguo ou sem correspondência: não libera.
+  const local = foldName((user.value?.email ?? "").split("@")[0] ?? "").split(/[^a-z]+/).filter((t) => t.length > 1);
+  if (local.length < 2) return false;
+  const iguais = employees.value.filter((e) => {
+    const partes = new Set(foldName(e.nome_completo || e.nome || "").split(/[^a-z]+/).filter(Boolean));
+    return local.every((t) => partes.has(t));
+  });
+  const pessoas = new Set(iguais.map((e) => foldName(e.nome_completo || e.nome)));
+  return pessoas.size === 1 && iguais.some((e) => ehFuncaoLideranca(e.funcao));
 });
 const podeResolver = computed(() => isEditor.value || ehLideranca.value);
 
@@ -1026,7 +1037,7 @@ function cancelarOuFechar() {
 async function resolverNc() {
   if (!detalhe.value || !user.value?.email) return;
   if (!podeResolver.value) {
-    resolverForm.error = "Seu perfil permite apenas visualizar.";
+    resolverForm.error = "Seu perfil permite apenas visualizar. Se você é liderança, peça a um administrador para vincular sua matrícula à conta (Vínculo de contas).";
     return;
   }
   resolverForm.saving = true;
