@@ -272,15 +272,60 @@
         <details class="pb-metodo">
           <summary><q-icon name="mdi-book-open-variant" size="16px" /> Como ler este relatório</summary>
           <div class="pb-metodo__corpo">
-            <p><b>Pirâmide de Bird.</b> Em 1969, Frank Bird analisou cerca de 1,7 milhão de ocorrências e propôs a razão 1 : 10 : 30 : 600: para cada lesão grave existem em média 10 lesões leves, 30 incidentes com dano e 600 quase-acidentes. A ideia é que agir sobre a base reduz o topo.</p>
-            <ul>
-              <li><b>Lesão grave:</b> acidentes com gravidade fatal ou lesão "com afastamento".</li>
-              <li><b>Lesão leve:</b> acidentes "sem afastamento".</li>
-              <li><b>Incidente:</b> ocorrências classificadas como incidente (sem lesão).</li>
-              <li><b>Desvio:</b> cada não conformidade registrada em checklist (aprovados e pendentes de validação; reprovados não entram).</li>
+            <p class="pb-metodo__lead">A pirâmide pega tudo o que aconteceu no período ({{ periodo }}), separa em quatro níveis e compara cada nível com a referência clássica de Frank Bird. Os números abaixo são os do período que está na tela.</p>
+
+            <h3>1. A ideia de Bird</h3>
+            <p>Em 1969, Frank Bird estudou cerca de 1,7 milhão de ocorrências e viu que os acidentes seguem uma proporção: para cada <b>1 lesão grave</b> existem cerca de <b>10 lesões leves</b>, <b>30 incidentes</b> sem lesão e <b>600 desvios ou quase-acidentes</b> (1 : 10 : 30 : 600). A conclusão é que quem age sobre a base, evitando desvios e incidentes, reduz o topo.</p>
+
+            <h3>2. De onde vem cada número</h3>
+            <div class="pb-metodo__tab" role="table">
+              <div v-for="n in res.niveis" :key="n.id" class="pb-metodo__lin" role="row">
+                <span class="pb-metodo__niv"><i :class="`pb-tip__dot pb-tip__dot--${n.id}`" /> {{ n.nome }}</span>
+                <b>{{ fmtN(n.valor) }}</b>
+                <span>{{ origemNivel[n.id] }}</span>
+              </div>
+            </div>
+            <p>Os três primeiros níveis somam <b>{{ fmtN(res.kpis.sinistros) }}</b> {{ res.kpis.sinistros === 1 ? 'sinistro' : 'sinistros' }}, o total de sinistros do período. Os <b>{{ fmtN(res.kpis.desvios) }}</b> desvios vêm de <b>{{ fmtN(observacoes) }}</b> checklists: contam os aprovados e os pendentes de validação, e os reprovados ficam de fora. Cada resposta "não conforme" é um desvio, então um checklist com 3 itens não conformes gera 3 desvios.</p>
+
+            <h3>3. Como sai a coluna "Real"</h3>
+            <p>O "Real" mostra quanto existe de cada nível <b>para cada 1 lesão grave</b>. A conta é o total do nível dividido pelas lesões graves ({{ fmtN(res.niveis[0]!.valor) }}):</p>
+            <ul v-if="res.niveis[0]!.valor > 0">
+              <li v-for="n in res.niveis.slice(1)" :key="n.id"><b>{{ n.nome }}:</b> {{ fmtN(n.valor) }} ÷ {{ fmtN(res.niveis[0]!.valor) }} = <b>{{ numeroBr(n.razao ?? 0) }}</b>, ou seja, {{ textoRazao(n) }}.</li>
+              <li><b>Lesão grave:</b> {{ fmtN(res.niveis[0]!.valor) }} ÷ {{ fmtN(res.niveis[0]!.valor) }} = <b>1</b>. O topo é sempre 1, porque é a medida de comparação.</li>
             </ul>
-            <p><b>Fontes.</b> Sinistros: tabela de acidentes do painel (planilha "Acidentes - POC"). Desvios: checklists do app, com os mesmos filtros de ano, mês e base das demais telas. A base do desvio é a da equipe no cadastro.</p>
-            <p class="pb-metodo__nota">Os temas ligam a categoria do checklist à natureza do sinistro: Regras de Ouro → eletricidade; Trabalho em Altura → quedas; Veículos e Equipamentos → trânsito; EPI, EPC e Ferramentas → impacto; APR, Procedimento e Padrinho → planejamento. É uma aproximação para orientar a priorização, não uma análise de causa raiz.</p>
+            <p v-else>Neste período não houve lesão grave, então a divisão não é possível e a coluna "Real" fica vazia. Isso é um bom sinal: a pirâmide está sem topo.</p>
+
+            <h3>4. Como sai a coluna "Bird" e as etiquetas</h3>
+            <p>"Bird" é só a referência fixa: 1 : 10, 1 : 30 e 1 : 600. A etiqueta compara o Real com ela:</p>
+            <ul>
+              <li><span class="pb-chip pb-chip--acima">Acima de Bird</span> <b>Bom.</b> O Real é 100% da referência ou mais.</li>
+              <li><span class="pb-chip pb-chip--proxima">Próximo de Bird</span> <b>Atenção.</b> O Real está entre 50% e 100% da referência.</li>
+              <li><span class="pb-chip pb-chip--abaixo">Abaixo de Bird</span> <b>Ruim.</b> O Real está abaixo de 50% da referência.</li>
+            </ul>
+            <template v-if="res.niveis[0]!.valor > 0">
+              <p>No período:</p>
+              <ul>
+                <li v-for="n in res.niveis.slice(1)" :key="n.id">
+                  <b>{{ n.nome }}:</b> {{ numeroBr(n.razao ?? 0) }} ÷ {{ n.referencia }} = {{ pctRef(n) }} da referência → <span class="pb-chip" :class="`pb-chip--${n.situacao}`">{{ rotuloSituacao(n.situacao) }}</span>
+                </li>
+              </ul>
+            </template>
+
+            <h3>5. O que o resultado diz</h3>
+            <ul v-if="res.niveis[0]!.valor > 0">
+              <li v-for="n in res.niveis.slice(1)" :key="n.id"><b>{{ n.nome }}:</b> {{ explicaSituacao(n.id, n.situacao) }}</li>
+            </ul>
+            <p v-else>Sem lesão grave, o foco é manter a observação: desvio encontrado e tratado é lesão evitada.</p>
+
+            <h3>6. Limites que você deve ter em mente</h3>
+            <ul>
+              <li><b>Poucas lesões graves pesam muito.</b> Com {{ fmtN(res.niveis[0]!.valor) }} lesão(ões) grave(s), uma a mais ou a menos muda bastante as razões e pode trocar uma etiqueta. Por isso o relatório é mais confiável com períodos longos, como o ano todo.</li>
+              <li><b>Adaptação do método.</b> Bird contava quase-acidentes na base. Aqui a base são as não conformidades dos checklists, desvios de procedimento e de condição. A lógica é a mesma, mas não é idêntica ao estudo original.</li>
+              <li><b>Dependência da tabela de sinistros.</b> Os níveis 1 a 3 vêm da tabela de acidentes do painel (planilha "Acidentes - POC"){{ ultimoSinistro ? `, com registros até ${ultimoSinistro}` : '' }}. Sinistros mais recentes, ou registrados só no site de sinistros, não aparecem aqui e deixam o topo subestimado.</li>
+              <li><b>Incidente depende da classificação.</b> Se parte dos incidentes sem lesão estiver classificada como "sem afastamento" na planilha, o nível 3 fica menor do que a realidade.</li>
+            </ul>
+
+            <p class="pb-metodo__nota"><b>Temas.</b> Para o cruzamento entre desvios e sinistros, a categoria do checklist é ligada à natureza do sinistro: Regras de Ouro → eletricidade; Trabalho em Altura → quedas; Veículos e Equipamentos → trânsito; EPI, EPC e Ferramentas → impacto; APR, Procedimento e Padrinho → planejamento. É uma aproximação para orientar a priorização, não uma análise de causa raiz.</p>
           </div>
         </details>
       </template>
@@ -558,6 +603,21 @@ function legendaTema(l: TemaLinha["leitura"]): string {
     : l === "foco" ? "sinistros e desvios altos (foco prioritário)"
     : l === "preventivo" ? "desvios sem sinistro (a prevenção está atuando)" : "";
 }
+// textos do quadro "Como ler este relatório"
+const origemNivel: Record<IdNivel, string> = {
+  grave: "Sinistros da tabela de acidentes com gravidade fatal ou lesão \"com afastamento\".",
+  leve: "Sinistros \"sem afastamento\".",
+  incidente: "Sinistros classificados como \"incidente\" (sem lesão).",
+  desvio: "Cada não conformidade respondida nos checklists do app.",
+};
+const numeroBr = (v: number) => v.toLocaleString("pt-BR", { maximumFractionDigits: 1 });
+function pctRef(n: NivelBird): string {
+  return n.razao === null ? "–" : `${Math.round((n.razao / n.referencia) * 100)}%`;
+}
+const ultimoSinistro = computed(() => {
+  const d = acidentes.value.map((a) => a.data).sort().pop();
+  return d ? `${d.slice(8, 10)}/${d.slice(5, 7)}/${d.slice(0, 4)}` : "";
+});
 const legendasTema = computed(() => (res.value?.temas ?? []).filter((t) => t.leitura !== "neutro"));
 const rotuloSev: Record<Severidade, string> = { critico: "Crítico", alto: "Alto", medio: "Atenção", positivo: "Positivo", info: "Info" };
 
@@ -860,7 +920,12 @@ $brand: #8B1C2B;
 // ── Metodologia ───────────────────────────────────────────────────────────────
 .pb-metodo { border: 1px solid var(--card-border); border-radius: var(--card-radius); background: var(--pb-card, #fff); overflow: hidden;
   summary { cursor: pointer; padding: 14px 20px; font-weight: 700; font-size: 14px; display: flex; align-items: center; gap: 8px; }
-  &__corpo { padding: 2px 22px 18px; font-size: 13px; line-height: 1.6; p { margin: 8px 0; } ul { padding-left: 20px; display: flex; flex-direction: column; gap: 4px; } }
+  &__corpo { padding: 2px 22px 18px; font-size: 13px; line-height: 1.6; p { margin: 8px 0; } ul { padding-left: 20px; display: flex; flex-direction: column; gap: 6px; }
+    h3 { margin: 18px 0 4px; font-size: 14px; font-weight: 800; } .pb-chip { margin-right: 4px; vertical-align: middle; } }
+  &__lead { font-size: 13.5px; }
+  &__tab { display: flex; flex-direction: column; margin: 8px 0; border: 1px solid var(--card-border); border-radius: 12px; overflow: hidden; }
+  &__lin { display: grid; grid-template-columns: 150px 80px 1fr; gap: 12px; align-items: center; padding: 8px 12px; &:not(:last-child) { border-bottom: 1px solid var(--card-border); } b { font-size: 15px; font-variant-numeric: tabular-nums; } @media (max-width: 700px) { grid-template-columns: 1fr; gap: 2px; } }
+  &__niv { display: inline-flex; align-items: center; gap: 8px; font-weight: 700; i { display: inline-block; } }
   &__nota { color: var(--poc-muted); font-style: italic; } }
 
 .body--dark {
