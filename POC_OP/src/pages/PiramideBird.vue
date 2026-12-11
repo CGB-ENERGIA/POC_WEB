@@ -110,7 +110,7 @@
               </svg>
 
               <div
-                v-if="hover && nivelAtivo" class="pb-tip" :style="estiloTip" role="status"
+                v-if="mostrarTip && hover && nivelAtivo" class="pb-tip" :style="estiloTip" role="status"
               >
                 <div class="pb-tip__topo">
                   <span class="pb-tip__dot" :class="`pb-tip__dot--${nivelAtivo.id}`" />
@@ -134,7 +134,7 @@
             <div class="pb-lvls">
               <article
                 v-for="(n, i) in res.niveis" :key="n.id" class="pb-lvl" :class="[`pb-lvl--${n.id}`, { 'pb-lvl--on': hover === n.id }]"
-                @pointerenter="aoLinha(n.id, i)" @pointerleave="aoSair"
+                @pointerenter="aoLinha(n.id)" @pointerleave="aoSair"
               >
                 <div class="pb-lvl__corpo">
                   <div class="pb-lvl__tag">Nível {{ i + 1 }}</div>
@@ -468,6 +468,8 @@ onBeforeUnmount(() => cancelAnimationFrame(raf));
 // resumo ao passar o mouse
 const pirRef = ref<HTMLElement | null>(null);
 const hover = ref<IdNivel | null>(null);
+// o cartão de resumo só aparece com o mouse (ou o foco do teclado) sobre a pirâmide; passar sobre a lista só destaca a faixa
+const mostrarTip = ref(false);
 const tipPos = reactive({ x: 0, y: 0 });
 const nivelAtivo = computed(() => res.value?.niveis.find((n) => n.id === hover.value) ?? null);
 const LARG_TIP = 272;
@@ -476,6 +478,7 @@ function aoMover(e: PointerEvent, id: IdNivel) {
   const r = pirRef.value?.getBoundingClientRect();
   if (!r) return;
   hover.value = id;
+  mostrarTip.value = true;
   tipPos.x = e.clientX - r.left;
   tipPos.y = e.clientY - r.top;
 }
@@ -486,9 +489,9 @@ function ancora(i: number) {
   tipPos.x = el.clientWidth / 2 + meia((i + 0.5) * FAIXA) * k * 0.55;
   tipPos.y = (i + 0.5) * FAIXA * k;
 }
-function aoFocar(id: IdNivel, i: number) { hover.value = id; ancora(i); }
-function aoLinha(id: IdNivel, i: number) { hover.value = id; ancora(i); }
-function aoSair() { hover.value = null; }
+function aoFocar(id: IdNivel, i: number) { hover.value = id; mostrarTip.value = true; ancora(i); }
+function aoLinha(id: IdNivel) { hover.value = id; mostrarTip.value = false; }
+function aoSair() { hover.value = null; mostrarTip.value = false; }
 
 const estiloTip = computed(() => {
   const w = pirRef.value?.clientWidth ?? 0;
