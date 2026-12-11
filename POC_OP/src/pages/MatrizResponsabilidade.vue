@@ -975,8 +975,11 @@ const minhasMatriculas = ref<string[]>([]);
 const funcoesPwa = ref<string[]>([]);
 const semZeros = (m: string | null | undefined) => String(m ?? "").trim().replace(/^0+/, "");
 const FUNCAO_LIDERANCA = /supervisor|coordenador|gerente|lider|encarregado|fiscal/;
+// Contas liberadas à mão pela administração, independentemente do cadastro (e-mail em minúsculas).
+const LIDERANCAS_LIBERADAS = new Set(["francisca.silva@cgbengenharia.com.br"]);
 const ehFuncaoLideranca = (f: string | null | undefined) => FUNCAO_LIDERANCA.test(foldName(f ?? ""));
 const ehLideranca = computed(() => {
+  if (LIDERANCAS_LIBERADAS.has((user.value?.email ?? "").trim().toLowerCase())) return true;
   // 1) pela matrícula vinculada à conta (inclui as matrículas antigas da mesma pessoa)
   const minhas = new Set(minhasMatriculas.value.map(semZeros));
   if (minhas.size && employees.value.some(
