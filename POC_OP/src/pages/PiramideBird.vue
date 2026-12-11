@@ -123,8 +123,10 @@
                   <span>Bird <b>1 : {{ nivelAtivo.referencia }}</b></span>
                 </div>
                 <div v-for="b in nivelAtivo.detalhe.blocos" :key="b.rotulo" class="pb-tip__bloco">
-                  <div class="pb-tip__rot">{{ b.rotulo }}</div>
-                  <div v-for="it in b.itens" :key="it" class="pb-tip__item">{{ it }}</div>
+                  <div class="pb-tip__rot"><span>{{ b.rotulo }}</span><span v-if="b.itens.some((x) => x.qtd)">Qtd.</span></div>
+                  <div v-for="it in b.itens" :key="it.texto" class="pb-tip__item">
+                    <span>{{ it.texto }}</span><b v-if="it.qtd">{{ it.qtd }}</b>
+                  </div>
                 </div>
               </div>
             </div>
@@ -136,14 +138,41 @@
               >
                 <div class="pb-lvl__corpo">
                   <div class="pb-lvl__tag">Nível {{ i + 1 }}</div>
-                  <div class="pb-lvl__nome">{{ n.nome }}</div>
+                  <div class="pb-lvl__nome">
+                    {{ n.nome }}
+                    <button type="button" class="pb-info-btn" :aria-label="`Como ler o nível ${n.nome}`" title="Como ler este nível">
+                      <q-icon name="mdi-information-outline" size="17px" />
+                      <q-menu class="pb-menu" anchor="bottom left" self="top left" :offset="[0, 8]" max-width="380px">
+                        <div class="pb-info">
+                          <div class="pb-info__tit">Como ler: {{ n.nome }}</div>
+                          <dl class="pb-info__lista">
+                            <dt>Total</dt><dd>{{ explicaTotal(n) }}</dd>
+                            <dt>Real</dt><dd>{{ explicaReal(n) }}</dd>
+                            <dt>Bird</dt><dd>{{ explicaBird(n) }}</dd>
+                          </dl>
+                          <template v-if="n.id !== 'grave'">
+                            <div class="pb-info__sub">O que significa a etiqueta</div>
+                            <div
+                              v-for="s in SITUACOES" :key="s"
+                              class="pb-info__sit" :class="{ 'pb-info__sit--atual': n.situacao === s }"
+                            >
+                              <span class="pb-chip" :class="`pb-chip--${s}`">{{ rotuloSituacao(s) }}</span>
+                              <span class="pb-info__avalia" :class="`pb-info__avalia--${s}`">{{ avaliacao[s] }}</span>
+                              <p>{{ explicaSituacao(n.id, s) }}</p>
+                            </div>
+                          </template>
+                          <p v-else class="pb-info__fim">Este é o topo da pirâmide: as lesões graves são o que queremos evitar. Os demais níveis mostram quanto sinal existe para cada uma delas.</p>
+                        </div>
+                      </q-menu>
+                    </button>
+                  </div>
                   <div class="pb-lvl__desc">{{ n.descricao }}</div>
                 </div>
                 <div class="pb-lvl__num">
                   <div class="pb-lvl__tot"><span>Total</span><b>{{ fmtN(n.valor) }}</b></div>
                   <div class="pb-lvl__real"><span>Real</span><b>{{ textoRazao(n) }}</b></div>
                   <div class="pb-lvl__ref"><span>Bird</span><b>1 : {{ n.referencia }}</b></div>
-                  <span v-if="n.id !== 'grave'" class="pb-chip" :class="`pb-chip--${n.situacao}`">{{ rotuloSituacao(n.situacao) }}</span>
+                  <span v-if="n.id !== 'grave'" class="pb-chip" :class="`pb-chip--${n.situacao}`" :title="explicaSituacao(n.id, n.situacao)">{{ rotuloSituacao(n.situacao) }}</span>
                 </div>
               </article>
             </div>
@@ -478,6 +507,49 @@ function textoRazao(n: NivelBird): string {
 function rotuloSituacao(s: NivelBird["situacao"]): string {
   return s === "acima" ? "Acima de Bird" : s === "proxima" ? "Próximo de Bird" : s === "abaixo" ? "Abaixo de Bird" : "Sem lesão grave";
 }
+// ─── Explicações do botão "i" ─────────────────────────────────────────────────
+const SITUACOES = ["acima", "proxima", "abaixo"] as const;
+const avaliacao: Record<(typeof SITUACOES)[number], string> = { acima: "Bom", proxima: "Atenção", abaixo: "Ruim" };
+const PLURAL: Record<IdNivel, string> = { grave: "lesões graves", leve: "lesões leves", incidente: "incidentes", desvio: "desvios" };
+
+function explicaTotal(n: NivelBird): string {
+  const qt = fmtN(n.valor);
+  return n.id === "grave" ? `${qt} acidentes fatais ou com afastamento no período.`
+    : n.id === "leve" ? `${qt} acidentes sem afastamento no período.`
+    : n.id === "incidente" ? `${qt} ocorrências sem lesão (dano material, quase-acidente) no período.`
+    : `${qt} não conformidades registradas nos checklists no período.`;
+}
+function explicaReal(n: NivelBird): string {
+  if (n.id === "grave") return "É sempre 1: a lesão grave é a medida de comparação dos outros níveis.";
+  if (n.razao === null) return "Sem lesão grave no período, a razão não pode ser calculada.";
+  return `Para cada 1 lesão grave houve ${n.razao.toLocaleString("pt-BR", { maximumFractionDigits: 1 })} ${PLURAL[n.id]}.`;
+}
+function explicaBird(n: NivelBird): string {
+  return n.id === "grave" ? "Ponto de partida da referência: 1."
+    : `Referência de Bird: para cada 1 lesão grave, cerca de ${n.referencia} ${PLURAL[n.id]}.`;
+}
+function explicaSituacao(id: IdNivel, s: NivelBird["situacao"]): string {
+  if (s === "sem-topo") return "Não houve lesão grave no período: não há razão a comparar, e isso é um bom sinal.";
+  const t: Record<Exclude<IdNivel, "grave">, Record<(typeof SITUACOES)[number], string>> = {
+    leve: {
+      acima: "Real igual ou maior que Bird: há muitas lesões leves para cada grave, ou seja, as graves são raras perto das leves.",
+      proxima: "Real entre 50% e 100% de Bird: um pouco menos de lesões leves por lesão grave do que o esperado.",
+      abaixo: "Real abaixo de 50% de Bird: poucas lesões leves para cada grave. As lesões graves estão desproporcionais.",
+    },
+    incidente: {
+      acima: "Real igual ou maior que Bird: os incidentes sem lesão estão sendo registrados em bom volume. É assim que se aprende antes da lesão.",
+      proxima: "Real entre 50% e 100% de Bird: o registro de incidentes está um pouco abaixo do esperado.",
+      abaixo: "Real abaixo de 50% de Bird: provável subnotificação de incidentes. Estimule o relato de quase-acidentes.",
+    },
+    desvio: {
+      acima: "Real igual ou maior que Bird: a observação enxerga muitos desvios para cada lesão grave. Boa cobertura; agora é tratar os desvios.",
+      proxima: "Real entre 50% e 100% de Bird: a base está próxima da referência, ainda abaixo. Mantenha o ritmo e amplie a cobertura.",
+      abaixo: "Real abaixo de 50% de Bird: base estreita, poucos desvios vistos por lesão grave. O risco pode estar passando despercebido.",
+    },
+  };
+  return id === "grave" ? "" : t[id][s];
+}
+
 function legendaTema(l: TemaLinha["leitura"]): string {
   return l === "ponto-cego" ? "muito sinistro e pouco desvio observado (ponto cego)"
     : l === "foco" ? "sinistros e desvios altos (foco prioritário)"
@@ -698,9 +770,10 @@ $brand: #8B1C2B;
     &--grave { background: #ef4444; } &--leve { background: #f97316; } &--incidente { background: #eab308; } &--desvio { background: #0ea5e9; } }
   &__resumo { margin-top: 4px; color: #cbd5e1; }
   &__razao { display: flex; gap: 16px; margin: 8px 0 2px; padding: 6px 0; border-top: 1px solid rgba(148, 163, 184, .22); border-bottom: 1px solid rgba(148, 163, 184, .22); color: #94a3b8; font-size: 11.5px; b { color: #f8fafc; font-size: 13.5px; margin-left: 4px; font-variant-numeric: tabular-nums; } }
-  &__bloco { margin-top: 7px; }
-  &__rot { font-size: 10px; text-transform: uppercase; letter-spacing: .08em; font-weight: 800; color: #94a3b8; }
-  &__item { color: #e2e8f0; } }
+  &__bloco { margin-top: 8px; }
+  &__rot { display: flex; justify-content: space-between; gap: 8px; padding-bottom: 2px; margin-bottom: 2px; border-bottom: 1px dashed rgba(148, 163, 184, .25); font-size: 10px; text-transform: uppercase; letter-spacing: .08em; font-weight: 800; color: #94a3b8; }
+  &__item { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 1px 0; color: #e2e8f0;
+    b { flex: none; min-width: 26px; text-align: center; padding: 1px 8px; border-radius: 999px; background: rgba(148, 163, 184, .2); color: #fff; font-size: 12px; font-variant-numeric: tabular-nums; } } }
 @keyframes pb-tip { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
 
 .pb-lvls { display: grid; grid-template-rows: repeat(4, 1fr); gap: 0; @media (max-width: 960px) { gap: 10px; } }
@@ -717,6 +790,19 @@ $brand: #8B1C2B;
     span { font-size: 10px; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; color: var(--poc-muted); }
     b { font-size: 17px; font-weight: 800; font-variant-numeric: tabular-nums; white-space: nowrap; } }
   &__ref b { color: var(--poc-muted); font-weight: 700; } }
+.pb-info-btn { display: inline-grid; place-items: center; vertical-align: middle; margin-left: 4px; padding: 2px; border: 0; border-radius: 50%; background: none; color: var(--poc-muted); cursor: pointer; transition: color .15s ease, background .15s ease;
+  &:hover, &:focus-visible { color: $brand; background: rgba(139, 28, 43, .12); outline: none; } }
+:global(.pb-menu) { border-radius: 14px; overflow: hidden; background: #fff; color: #0f172a; box-shadow: 0 18px 40px -12px rgba(0, 0, 0, .45); }
+:global(.body--dark .pb-menu) { background: #161a23; color: #f1f5f9; }
+.pb-info { padding: 14px 16px; width: 360px; max-width: 86vw; font-size: 12.8px; line-height: 1.5;
+  &__tit { font-size: 14.5px; font-weight: 800; margin-bottom: 8px; }
+  &__lista { margin: 0; display: grid; grid-template-columns: 52px 1fr; gap: 6px 10px; dt { font-weight: 800; } dd { margin: 0; color: var(--poc-muted); } }
+  &__sub { margin: 12px 0 6px; font-size: 10.5px; text-transform: uppercase; letter-spacing: .08em; font-weight: 800; color: var(--poc-muted); }
+  &__sit { padding: 8px 10px; border-radius: 10px; border: 1px solid transparent; margin-bottom: 6px; p { margin: 4px 0 0; color: var(--poc-muted); }
+    &--atual { border-color: rgba(148, 163, 184, .55); background: rgba(148, 163, 184, .1); p { color: inherit; } } }
+  &__avalia { margin-left: 8px; font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: .06em;
+    &--acima { color: #16a34a; } &--proxima { color: #ca8a04; } &--abaixo { color: #dc2626; } }
+  &__fim { margin: 10px 0 0; color: var(--poc-muted); } }
 .pb-chip { font-size: 10.5px; font-weight: 800; padding: 4px 9px; border-radius: 999px; white-space: nowrap; color: #fff; background: #64748b;
   &--acima { background: #16a34a; } &--proxima { background: #ca8a04; } &--abaixo { background: #dc2626; } &--sem-topo { background: #64748b; } }
 .pb-nota { margin: 14px 0 0; display: flex; gap: 6px; align-items: flex-start; font-size: 12px; color: var(--poc-muted); line-height: 1.5; .q-icon { margin-top: 2px; flex: none; } }

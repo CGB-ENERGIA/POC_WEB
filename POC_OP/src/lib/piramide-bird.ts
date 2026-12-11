@@ -49,9 +49,10 @@ export interface EntradaBird {
 }
 
 /** Bloco do resumo que aparece ao passar o mouse sobre um nível da pirâmide. */
+export interface ItemDetalhe { texto: string; qtd?: string }
 export interface DetalheBird {
   resumo: string;
-  blocos: { rotulo: string; itens: string[] }[];
+  blocos: { rotulo: string; itens: ItemDetalhe[] }[];
 }
 
 export interface NivelBird {
@@ -160,11 +161,11 @@ const plural = (n: number, um: string, varios: string) => (n === 1 ? um : varios
 const ORDEM_SEV: Record<Severidade, number> = { critico: 0, alto: 1, medio: 2, positivo: 3, info: 4 };
 const NOME_MES = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
 
-/** Os `n` itens mais frequentes, como "texto (quantidade)". */
-function maisFrequentes(valores: string[], n = 3): string[] {
+/** Os `n` itens mais frequentes, com a quantidade de cada um. */
+function maisFrequentes(valores: string[], n = 3): ItemDetalhe[] {
   const m = new Map<string, number>();
   for (const v of valores) if (v) m.set(v, (m.get(v) ?? 0) + 1);
-  return [...m.entries()].sort((a, b) => b[1] - a[1]).slice(0, n).map(([k, q]) => `${k} (${q.toLocaleString("pt-BR")})`);
+  return [...m.entries()].sort((a, b) => b[1] - a[1]).slice(0, n).map(([texto, q]) => ({ texto, qtd: q.toLocaleString("pt-BR") }));
 }
 /** "CONTATO COM ELETRICIDADE" → "Contato com eletricidade". */
 const capitalizar = (s: string) => { const t = s.trim().toLowerCase(); return t.charAt(0).toUpperCase() + t.slice(1); };
@@ -191,7 +192,7 @@ export function calcularBird(e: EntradaBird): ResultadoBird {
     const lista = e.sinistros.filter((s) => s.nivel === nivel);
     const fatal = lista.filter((s) => s.fatal).length;
     const blocos: DetalheBird["blocos"] = [];
-    if (fatal) blocos.push({ rotulo: "Fatais", itens: [n0(fatal)] });
+    if (fatal) blocos.push({ rotulo: "Fatais", itens: [{ texto: "Acidentes fatais", qtd: n0(fatal) }] });
     const nat = maisFrequentes(lista.map((s) => capitalizar(s.caracteristica)));
     if (nat.length) blocos.push({ rotulo: "Natureza mais comum", itens: nat });
     const bs = maisFrequentes(lista.map((s) => s.base));
@@ -207,8 +208,8 @@ export function calcularBird(e: EntradaBird): ResultadoBird {
     const graves = e.desvios.filter((d) => d.grave).length;
     const blocos: DetalheBird["blocos"] = [];
     if (totalDesvios) {
-      blocos.push({ rotulo: "Gravidade alta", itens: [`${n0(graves)} (${pct(graves / totalDesvios)})`] });
-      if (e.tzOcorrencias.length) blocos.push({ rotulo: "Tolerância Zero", itens: [n0(e.tzOcorrencias.length)] });
+      blocos.push({ rotulo: "Gravidade", itens: [{ texto: `Gravidade alta (${pct(graves / totalDesvios)} dos desvios)`, qtd: n0(graves) }] });
+      if (e.tzOcorrencias.length) blocos.push({ rotulo: "Tolerância Zero", itens: [{ texto: "Itens que não admitem falha", qtd: n0(e.tzOcorrencias.length) }] });
       blocos.push({ rotulo: "Temas com mais desvios", itens: maisFrequentes(e.desvios.map((d) => NOME_TEMA[d.tema])) });
       blocos.push({ rotulo: "Bases", itens: maisFrequentes(e.desvios.map((d) => d.base)) });
     }
