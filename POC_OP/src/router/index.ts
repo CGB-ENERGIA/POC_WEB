@@ -16,6 +16,7 @@ import { ehErroDeArquivo, recarregarPorVersaoNova } from "@/boot/versao-nova";
 // leitura). Qualquer outra rota autenticada é bloqueada para esse papel.
 const MEMBER_ALLOWED_PATHS = new Set([
   "",
+  "piramide-bird",
   "acompanhamento-semanal",
   "acompanhamento-mensal",
   "indice-conformidade",

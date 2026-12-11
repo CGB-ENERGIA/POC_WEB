@@ -12,6 +12,7 @@ const routes: RouteRecordRaw[] = [
     children: [
       { path: "", component: () => import("@/pages/DashboardPage.vue") },
       { path: "insights",              component: () => import("@/pages/InsightsPage.vue")             },
+      { path: "piramide-bird",         component: () => import("@/pages/PiramideBird.vue")            },
       { path: "acompanhamento-semanal", component: () => import("@/pages/AcompanhamentoSemanal.vue") },
       { path: "acompanhamento-mensal", component: () => import("@/pages/AcompanhamentoMensal.vue") },
       { path: "indice-conformidade",  component: () => import("@/pages/IndiceConformidade.vue")   },

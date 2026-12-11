@@ -1545,12 +1545,13 @@ export interface AcidenteRow {
   gravidade: string;
   lesao: string;
   cidade: string;
+  base: string;
 }
 
 /** Acidentes registrados no ano (tabela acidentes; só para usuários logados). */
 export async function fetchAcidentes(ano: number): Promise<AcidenteRow[]> {
   return allPages<AcidenteRow>(
-    () => supabase.from("acidentes" as never).select("id,data,prefixo,descricao,colaborador,caracteristica,gravidade,lesao,cidade")
+    () => supabase.from("acidentes" as never).select("id,data,prefixo,descricao,colaborador,caracteristica,gravidade,lesao,cidade,base")
       .gte("data", `${ano}-01-01`).lt("data", `${ano + 1}-01-01`),
     ["data", "id"],
   );

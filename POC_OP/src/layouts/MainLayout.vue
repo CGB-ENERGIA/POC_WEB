@@ -237,6 +237,11 @@ const linksList: EssentialLinkProps[] = [
     link: "/insights"
   },
   {
+    label: "Pirâmide de Bird",
+    icon: "mdi-triangle-outline",
+    link: "/piramide-bird"
+  },
+  {
     label: "Acompanhamento Semanal",
     icon: "mdi-calendar-week",
     link: "/acompanhamento-semanal"

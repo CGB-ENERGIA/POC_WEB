@@ -11,6 +11,7 @@ import { defineBoot } from "#q-app";
 const TITULOS: Record<string, string> = {
   "/": "Dashboard",
   "/insights": "Insights de Segurança",
+  "/piramide-bird": "Pirâmide de Bird",
   "/acompanhamento-semanal": "Acompanhamento Semanal",
   "/acompanhamento-mensal": "Acompanhamento Mensal",
   "/indice-conformidade": "Índice de Inconformidades",

@@ -562,6 +562,7 @@ const pages = [
   { path: "/mapa-calor-base",          name: "Mapa Calor Base",   desc: "Por base",           icon: "mdi-map-legend",                color: YELLOW,  bg: "rgba(234,179,8,0.09)"  },
   { path: "/mapa-calor-mensal",        name: "Mapa Calor Mensal", desc: "Temporal",           icon: "mdi-calendar-clock",            color: ORANGE,  bg: "rgba(249,115,22,0.09)" },
   { path: "/matriz-responsabilidade",  name: "Matriz de Resp.",   desc: "Responsabilidades",  icon: "mdi-table-large",               color: PURPLE,  bg: "rgba(124,58,237,0.09)" },
+  { path: "/piramide-bird",           name: "Pirâmide de Bird",  desc: "Desvios × sinistros", icon: "mdi-triangle-outline",          color: RED,     bg: "rgba(220,38,38,0.09)"  },
 ]
 </script>
 
