@@ -140,7 +140,7 @@
                   <div class="pb-lvl__tag">Nível {{ i + 1 }}</div>
                   <div class="pb-lvl__nome">
                     {{ n.nome }}
-                    <button type="button" class="pb-info-btn" :aria-label="`Como ler o nível ${n.nome}`" title="Como ler este nível" :aria-expanded="info === n.id" @click.stop="info = n.id">
+                    <button type="button" class="pb-info-btn" :aria-label="`Como ler o nível ${n.nome}`" title="Como ler este nível" :aria-expanded="info === n.id" @click.stop="abrirInfo(n.id)">
                       <q-icon name="mdi-information-outline" size="17px" />
                     </button>
                   </div>
@@ -152,37 +152,30 @@
                   <div class="pb-lvl__ref"><span>Bird</span><b>1 : {{ n.referencia }}</b></div>
                   <span v-if="n.id !== 'grave'" class="pb-chip" :class="`pb-chip--${n.situacao}`" :title="explicaSituacao(n.id, n.situacao)">{{ rotuloSituacao(n.situacao) }}</span>
                 </div>
-                <q-menu
-                  class="pb-menu" :model-value="info === n.id" no-parent-event :target="`#pb-lvl-${n.id}`"
-                  anchor="center left" self="center right" :offset="[12, 0]" max-width="380px"
-                  @update:model-value="(v: boolean) => { if (!v && info === n.id) info = null; }"
-                >
-                        <div class="pb-info">
-                          <div class="pb-info__topo">
-                      <div class="pb-info__tit">Como ler: {{ n.nome }}</div>
-                      <button type="button" class="pb-info__fechar" aria-label="Fechar" @click="info = null"><q-icon name="mdi-close" size="16px" /></button>
-                    </div>
-                          <dl class="pb-info__lista">
-                            <dt>Total</dt><dd>{{ explicaTotal(n) }}</dd>
-                            <dt>Real</dt><dd>{{ explicaReal(n) }}</dd>
-                            <dt>Bird</dt><dd>{{ explicaBird(n) }}</dd>
-                          </dl>
-                          <template v-if="n.id !== 'grave'">
-                            <div class="pb-info__sub">O que significa a etiqueta</div>
-                            <div
-                              v-for="s in SITUACOES" :key="s"
-                              class="pb-info__sit" :class="{ 'pb-info__sit--atual': n.situacao === s }"
-                            >
-                              <span class="pb-chip" :class="`pb-chip--${s}`">{{ rotuloSituacao(s) }}</span>
-                              <span class="pb-info__avalia" :class="`pb-info__avalia--${s}`">{{ avaliacao[s] }}</span>
-                              <p>{{ explicaSituacao(n.id, s) }}</p>
-                            </div>
-                          </template>
-                          <p v-else class="pb-info__fim">Este é o topo da pirâmide: as lesões graves são o que queremos evitar. Os demais níveis mostram quanto sinal existe para cada uma delas.</p>
-                        </div>
-                      </q-menu>
               </article>
             </div>
+            <Teleport to="body">
+              <div v-if="infoNivel" ref="infoEl" class="pb-infopop" :style="{ left: `${infoPos.left}px` }" role="dialog" :aria-label="`Como ler: ${infoNivel.nome}`">
+                <div class="pb-info__topo">
+                  <div class="pb-info__tit"><span class="pb-tip__dot" :class="`pb-tip__dot--${infoNivel.id}`" /> Como ler: {{ infoNivel.nome }}</div>
+                  <button type="button" class="pb-info__fechar" aria-label="Fechar" @click="info = null"><q-icon name="mdi-close" size="16px" /></button>
+                </div>
+                <dl class="pb-info__lista">
+                  <dt>Total</dt><dd>{{ explicaTotal(infoNivel) }}</dd>
+                  <dt>Real</dt><dd>{{ explicaReal(infoNivel) }}</dd>
+                  <dt>Bird</dt><dd>{{ explicaBird(infoNivel) }}</dd>
+                </dl>
+                <template v-if="infoNivel.id !== 'grave'">
+                  <div class="pb-info__sub">O que significa a etiqueta</div>
+                  <div v-for="s in SITUACOES" :key="s" class="pb-info__sit" :class="{ 'pb-info__sit--atual': infoNivel.situacao === s }">
+                    <span class="pb-chip" :class="`pb-chip--${s}`">{{ rotuloSituacao(s) }}</span>
+                    <span class="pb-info__avalia" :class="`pb-info__avalia--${s}`">{{ avaliacao[s] }}</span>
+                    <p>{{ explicaSituacao(infoNivel.id, s) }}</p>
+                  </div>
+                </template>
+                <p v-else class="pb-info__fim">Este é o topo da pirâmide: as lesões graves são o que queremos evitar. Os demais níveis mostram quanto sinal existe para cada uma delas.</p>
+              </div>
+            </Teleport>
           </div>
           <p class="pb-nota">
             <q-icon name="mdi-information-outline" size="15px" />
@@ -524,6 +517,24 @@ const hover = ref<IdNivel | null>(null);
 const mostrarTip = ref(false);
 // nível cujo botão "i" está aberto (o quadro abre à esquerda do card, para não cobrir os números)
 const info = ref<IdNivel | null>(null);
+const infoEl = ref<HTMLElement | null>(null);
+const infoPos = reactive({ left: 8 });
+const infoNivel = computed(() => res.value?.niveis.find((n) => n.id === info.value) ?? null);
+function abrirInfo(id: IdNivel) {
+  const r = pirRef.value?.getBoundingClientRect();
+  // sobre a área da pirâmide (à esquerda), para não cobrir os números dos cards; em tela estreita, na largura toda
+  infoPos.left = window.innerWidth < 960 ? 8 : Math.max(8, Math.round((r?.left ?? 0) + 8));
+  info.value = id;
+}
+function cliqueFora(e: PointerEvent) {
+  if (!info.value) return;
+  const alvo = e.target as HTMLElement | null;
+  if (infoEl.value?.contains(alvo) || alvo?.closest(".pb-info-btn")) return;
+  info.value = null;
+}
+function teclaEsc(e: KeyboardEvent) { if (e.key === "Escape") info.value = null; }
+onMounted(() => { document.addEventListener("pointerdown", cliqueFora); document.addEventListener("keydown", teclaEsc); });
+onBeforeUnmount(() => { document.removeEventListener("pointerdown", cliqueFora); document.removeEventListener("keydown", teclaEsc); });
 const tipPos = reactive({ x: 0, y: 0 });
 const nivelAtivo = computed(() => res.value?.niveis.find((n) => n.id === hover.value) ?? null);
 const LARG_TIP = 272;
@@ -864,11 +875,13 @@ $brand: #8B1C2B;
   &__ref b { color: var(--poc-muted); font-weight: 700; } }
 .pb-info-btn { display: inline-grid; place-items: center; vertical-align: middle; margin-left: 4px; padding: 2px; border: 0; border-radius: 50%; background: none; color: var(--poc-muted); cursor: pointer; transition: color .15s ease, background .15s ease;
   &:hover, &:focus-visible { color: $brand; background: rgba(139, 28, 43, .12); outline: none; } }
-:global(.pb-menu) { border-radius: 14px; overflow: hidden; background: #fff; color: #0f172a; box-shadow: 0 18px 40px -12px rgba(0, 0, 0, .45); }
-:global(.body--dark .pb-menu) { background: #161a23; color: #f1f5f9; }
-.pb-info { padding: 14px 16px; width: 380px; max-width: 86vw; max-height: calc(100vh - 24px); overflow-y: auto; font-size: 12.8px; line-height: 1.5;
+.pb-infopop { position: fixed; top: 96px; z-index: 9000; width: 400px; max-width: calc(100vw - 16px); max-height: calc(100vh - 112px); overflow-y: auto; box-sizing: border-box; padding: 14px 16px 10px;
+  border-radius: 16px; background: #fff; color: #0f172a; box-shadow: 0 24px 54px -14px rgba(0, 0, 0, .55); border: 1px solid rgba(148, 163, 184, .35); font-size: 12.8px; line-height: 1.5; animation: pb-tip .14s ease-out; }
+:global(.body--dark) .pb-infopop { background: #161a23; color: #f1f5f9; }
+@media (max-width: 959px) { .pb-infopop { right: 8px; width: auto; } }
+.pb-info {
   &__topo { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; margin-bottom: 8px; }
-  &__tit { font-size: 14.5px; font-weight: 800; }
+  &__tit { display: flex; align-items: center; gap: 8px; font-size: 14.5px; font-weight: 800; }
   &__fechar { flex: none; display: grid; place-items: center; width: 26px; height: 26px; border: 0; border-radius: 50%; background: rgba(148, 163, 184, .16); color: inherit; cursor: pointer; &:hover { background: rgba(148, 163, 184, .32); } }
   &__lista { margin: 0; display: grid; grid-template-columns: 52px 1fr; gap: 6px 10px; dt { font-weight: 800; } dd { margin: 0; color: var(--poc-muted); } }
   &__sub { margin: 12px 0 6px; font-size: 10.5px; text-transform: uppercase; letter-spacing: .08em; font-weight: 800; color: var(--poc-muted); }
