@@ -971,6 +971,8 @@ const { isEditor } = usePapel();
 // Toda liderança (supervisor, coordenador, gerente, líder, encarregado, fiscal) pode resolver pendências,
 // mesmo com o perfil de visualização do painel. A função vem do cadastro, pela matrícula vinculada à conta.
 const minhasMatriculas = ref<string[]>([]);
+// função das minhas matrículas no cadastro do app mobile (pwa_colaboradores), caso não estejam na tabela employees
+const funcoesPwa = ref<string[]>([]);
 const semZeros = (m: string | null | undefined) => String(m ?? "").trim().replace(/^0+/, "");
 const FUNCAO_LIDERANCA = /supervisor|coordenador|gerente|lider|encarregado|fiscal/;
 const ehFuncaoLideranca = (f: string | null | undefined) => FUNCAO_LIDERANCA.test(foldName(f ?? ""));
@@ -980,6 +982,7 @@ const ehLideranca = computed(() => {
   if (minhas.size && employees.value.some(
     (e) => [e.matricula, ...(e.aliasMatriculas ?? [])].some((m) => minhas.has(semZeros(m))) && ehFuncaoLideranca(e.funcao),
   )) return true;
+  if (funcoesPwa.value.some(ehFuncaoLideranca)) return true;
   // 2) conta sem matrícula vinculada: reconhece pelo e-mail (nome.sobrenome@...) quando ele aponta para UMA única
   //    pessoa do cadastro e essa pessoa é liderança. Ambíguo ou sem correspondência: não libera.
   const local = foldName((user.value?.email ?? "").split("@")[0] ?? "").split(/[^a-z]+/).filter((t) => t.length > 1);
@@ -997,6 +1000,11 @@ onMounted(async () => {
   try {
     const { data, error } = await supabase.rpc("minhas_matriculas" as never);
     if (!error) minhasMatriculas.value = (data ?? []) as unknown as string[];
+    const minhas = minhasMatriculas.value.map(semZeros).filter(Boolean);
+    if (minhas.length) {
+      const { data: pwa } = await supabase.from("pwa_colaboradores").select("chapa,funcao").or(minhas.map((m) => `chapa.like.%${m}`).join(","));
+      funcoesPwa.value = (pwa ?? []).filter((c) => minhas.includes(semZeros(c.chapa))).map((c) => c.funcao ?? "");
+    }
   } catch { /* sem vínculo: segue só com o perfil do painel */ }
 });
 
