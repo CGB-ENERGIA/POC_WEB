@@ -155,7 +155,7 @@
               </article>
             </div>
             <Teleport to="body">
-              <div v-if="infoNivel" ref="infoEl" class="pb-infopop" :style="{ left: `${infoPos.left}px` }" role="dialog" :aria-label="`Como ler: ${infoNivel.nome}`">
+              <div v-if="infoNivel" ref="infoEl" class="pb-infopop" :class="{ 'pb-infopop--escuro': infoEscuro }" :style="{ right: `${infoPos.right}px`, top: `${infoPos.top}px`, maxHeight: `${infoPos.max}px` }" role="dialog" :aria-label="`Como ler: ${infoNivel.nome}`">
                 <div class="pb-info__topo">
                   <div class="pb-info__tit"><span class="pb-tip__dot" :class="`pb-tip__dot--${infoNivel.id}`" /> Como ler: {{ infoNivel.nome }}</div>
                   <button type="button" class="pb-info__fechar" aria-label="Fechar" @click="info = null"><q-icon name="mdi-close" size="16px" /></button>
@@ -518,13 +518,27 @@ const mostrarTip = ref(false);
 // nível cujo botão "i" está aberto (o quadro abre à esquerda do card, para não cobrir os números)
 const info = ref<IdNivel | null>(null);
 const infoEl = ref<HTMLElement | null>(null);
-const infoPos = reactive({ left: 8 });
+const infoPos = reactive({ right: 8, top: 96, max: 600 });
+const infoEscuro = ref(true);
 const infoNivel = computed(() => res.value?.niveis.find((n) => n.id === info.value) ?? null);
+// encosta o quadro na lateral esquerda do card clicado (sem cobrir os números) e o mantém inteiro na tela
+function posicionarInfo() {
+  if (!info.value) return;
+  const card = document.getElementById(`pb-lvl-${info.value}`);
+  if (!card) return;
+  const r = card.getBoundingClientRect();
+  const topo = 76; // abaixo do cabeçalho do painel
+  const max = Math.min(window.innerHeight - topo - 8, 560);
+  const estreita = window.innerWidth < 960;
+  infoPos.right = estreita ? 8 : Math.max(8, Math.round(window.innerWidth - r.left + 10));
+  infoPos.max = max;
+  const centro = r.top + r.height / 2;
+  infoPos.top = Math.round(Math.min(Math.max(centro - max / 2, topo), window.innerHeight - 8 - Math.min(max, 480)));
+}
 function abrirInfo(id: IdNivel) {
-  const r = pirRef.value?.getBoundingClientRect();
-  // sobre a área da pirâmide (à esquerda), para não cobrir os números dos cards; em tela estreita, na largura toda
-  infoPos.left = window.innerWidth < 960 ? 8 : Math.max(8, Math.round((r?.left ?? 0) + 8));
+  infoEscuro.value = document.body.classList.contains("body--dark");
   info.value = id;
+  posicionarInfo();
 }
 function cliqueFora(e: PointerEvent) {
   if (!info.value) return;
@@ -533,8 +547,14 @@ function cliqueFora(e: PointerEvent) {
   info.value = null;
 }
 function teclaEsc(e: KeyboardEvent) { if (e.key === "Escape") info.value = null; }
-onMounted(() => { document.addEventListener("pointerdown", cliqueFora); document.addEventListener("keydown", teclaEsc); });
-onBeforeUnmount(() => { document.removeEventListener("pointerdown", cliqueFora); document.removeEventListener("keydown", teclaEsc); });
+onMounted(() => {
+  document.addEventListener("pointerdown", cliqueFora); document.addEventListener("keydown", teclaEsc);
+  window.addEventListener("scroll", posicionarInfo, true); window.addEventListener("resize", posicionarInfo);
+});
+onBeforeUnmount(() => {
+  document.removeEventListener("pointerdown", cliqueFora); document.removeEventListener("keydown", teclaEsc);
+  window.removeEventListener("scroll", posicionarInfo, true); window.removeEventListener("resize", posicionarInfo);
+});
 const tipPos = reactive({ x: 0, y: 0 });
 const nivelAtivo = computed(() => res.value?.niveis.find((n) => n.id === hover.value) ?? null);
 const LARG_TIP = 272;
@@ -875,10 +895,10 @@ $brand: #8B1C2B;
   &__ref b { color: var(--poc-muted); font-weight: 700; } }
 .pb-info-btn { display: inline-grid; place-items: center; vertical-align: middle; margin-left: 4px; padding: 2px; border: 0; border-radius: 50%; background: none; color: var(--poc-muted); cursor: pointer; transition: color .15s ease, background .15s ease;
   &:hover, &:focus-visible { color: $brand; background: rgba(139, 28, 43, .12); outline: none; } }
-.pb-infopop { position: fixed; top: 96px; z-index: 9000; width: 400px; max-width: calc(100vw - 16px); max-height: calc(100vh - 112px); overflow-y: auto; box-sizing: border-box; padding: 14px 16px 10px;
-  border-radius: 16px; background: #fff; color: #0f172a; box-shadow: 0 24px 54px -14px rgba(0, 0, 0, .55); border: 1px solid rgba(148, 163, 184, .35); font-size: 12.8px; line-height: 1.5; animation: pb-tip .14s ease-out; }
-:global(.body--dark) .pb-infopop { background: #161a23; color: #f1f5f9; }
-@media (max-width: 959px) { .pb-infopop { right: 8px; width: auto; } }
+.pb-infopop { position: fixed; z-index: 9000; width: 400px; max-width: calc(100vw - 16px); overflow-y: auto; box-sizing: border-box; padding: 14px 16px 10px;
+  border-radius: 16px; background: #fff; color: #0f172a; box-shadow: 0 24px 54px -14px rgba(0, 0, 0, .55); border: 1px solid rgba(148, 163, 184, .35); font-size: 12.8px; line-height: 1.5; animation: pb-tip .14s ease-out;
+  &--escuro { background: #161a23; color: #f1f5f9; border-color: rgba(148, 163, 184, .22); } }
+@media (max-width: 959px) { .pb-infopop { left: 8px; width: auto; } }
 .pb-info {
   &__topo { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; margin-bottom: 8px; }
   &__tit { display: flex; align-items: center; gap: 8px; font-size: 14.5px; font-weight: 800; }
