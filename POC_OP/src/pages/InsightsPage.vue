@@ -68,6 +68,40 @@
         Não foi possível carregar todos os dados: {{ erro }}
       </q-banner>
 
+      <q-dialog v-model="infoMaturidade">
+        <q-card v-if="res" class="ins-info">
+          <div class="ins-info__topo">
+            <div class="ins-info__tit">Como a maturidade rumo ao zero é calculada</div>
+            <q-btn flat round dense icon="mdi-close" aria-label="Fechar" v-close-popup />
+          </div>
+          <div class="ins-info__corpo">
+            <p>O índice é a <b>média simples de 5 pilares</b>, cada um com nota de 0 a 100. Só entram os pilares que têm dado suficiente no período, e é preciso ter pelo menos 3 para calcular. Hoje: <b>{{ res.scoreGeral ?? '—' }}</b> de 100.</p>
+
+            <div class="ins-info__sub">Como ler a nota</div>
+            <div class="ins-info__faixas">
+              <span class="ins-info__faixa ins-info__faixa--ok"><b>75 a 100</b> Controlado</span>
+              <span class="ins-info__faixa ins-info__faixa--alerta"><b>55 a 74</b> Atenção</span>
+              <span class="ins-info__faixa ins-info__faixa--risco"><b>0 a 54</b> Crítico</span>
+            </div>
+
+            <div class="ins-info__sub">Os 5 pilares no período</div>
+            <div v-for="p in res.pilares" :key="p.nome" class="ins-info__pilar" :class="`ins-info__pilar--${p.tom}`">
+              <div class="ins-info__pilar-top"><b>{{ p.nome }}</b><span>{{ p.score === null ? 'sem dado' : Math.round(p.score) }}</span></div>
+              <div class="ins-info__pilar-leit">{{ p.leitura }}</div>
+              <p>{{ regraPilar[p.nome] }}</p>
+            </div>
+
+            <div class="ins-info__sub">Limites</div>
+            <ul>
+              <li>É uma <b>heurística de apoio à decisão</b>: os pesos são iguais e as faixas foram definidas pelo motor de insights, não por uma norma de segurança. Serve para comparar períodos e equipes.</li>
+              <li>Com poucos checklists no período, uma nota extrema pode distorcer a média.</li>
+              <li>Sinistros e a Pirâmide de Bird <b>não entram</b> neste cálculo.</li>
+              <li>Conformidade acima de 99,5% <b>reduz</b> a nota de Qualidade da observação: um resultado perfeito demais sugere que a observação não está enxergando o risco.</li>
+            </ul>
+          </div>
+        </q-card>
+      </q-dialog>
+
       <template v-if="res">
         <!-- ═══════════ RESUMO EXECUTIVO ═══════════ -->
         <section class="ins-hero" :class="`ins-hero--${res.nivel}`">
@@ -87,7 +121,12 @@
                 <div class="ins-gauge__lbl">de 100</div>
               </div>
             </div>
-            <div class="ins-gauge__cap">Maturidade rumo ao zero</div>
+            <div class="ins-gauge__cap">
+              Maturidade rumo ao zero
+              <button type="button" class="ins-gauge__info" aria-label="Como a maturidade rumo ao zero é calculada" title="Como é calculado" @click="infoMaturidade = true">
+                <q-icon name="mdi-information-outline" size="17px" />
+              </button>
+            </div>
           </div>
         </section>
 
@@ -462,6 +501,14 @@ const res = computed(() => (entrada.value ? gerarInsights(entrada.value) : null)
 
 // ─── Apresentação ─────────────────────────────────────────────────────────────
 const rotuloSev: Record<Severidade, string> = { critico: "Crítico", alto: "Alto", medio: "Atenção", positivo: "Positivo", info: "Informativo" };
+const infoMaturidade = ref(false);
+const regraPilar: Record<string, string> = {
+  "Risco crítico (Tolerância Zero)": "100 menos 1,5 ponto para cada ocorrência de Tolerância Zero por mil checklists (20 por mil dá 70; 40 por mil dá 40). Quanto mais ocorrências, menor a nota.",
+  "Fechamento do ciclo": "É a porcentagem de não conformidades resolvidas no ato. Se 62% foram resolvidas, a nota é 62. Só conta com pelo menos 30 registros com essa informação.",
+  "Cobertura de campo": "É a porcentagem de equipes do cadastro que tiveram pelo menos um checklist no período. Só conta com pelo menos 5 equipes cadastradas.",
+  "Tendência dos desvios": "Nota fixa conforme a tendência: 35 se os desvios estão em alta, 65 se estão estáveis e 85 se estão em queda. Precisa de pelo menos 2 meses completos.",
+  "Qualidade da observação": "Depende do índice de conformidade: 90 até 97%, 80 de 97% a 99%, 60 de 99% a 99,5% e 40 acima de 99,5%. Perde 10 pontos se alguma equipe observa e não registra nenhum desvio. Precisa de pelo menos 100 checklists.",
+};
 const tituloNivel = computed(() => {
   switch (res.value?.nivel) {
     case "critico": return "Risco elevado: ação imediata nos pontos críticos";
@@ -667,7 +714,24 @@ $brand: #8B1C2B;
   &__val { font-size: 34px; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; }
   &__lbl { font-size: 10px; opacity: .8; margin-top: 2px; }
   &__cap { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; font-weight: 700; opacity: .85; }
+  &__info { display: inline-grid; place-items: center; vertical-align: middle; margin-left: 4px; padding: 2px; border: 0; border-radius: 50%; background: none; color: inherit; cursor: pointer; opacity: .85; transition: background .15s ease;
+    &:hover, &:focus-visible { background: rgba(255, 255, 255, .22); opacity: 1; outline: none; } }
 }
+.ins-info { width: 560px; max-width: 94vw; max-height: 88vh; display: flex; flex-direction: column; border-radius: 16px; font-size: 13px; line-height: 1.55;
+  &__topo { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 14px 16px 6px 20px; }
+  &__tit { font-size: 16px; font-weight: 800; }
+  &__corpo { padding: 0 20px 18px; overflow-y: auto; p { margin: 6px 0; } ul { margin: 6px 0 0; padding-left: 18px; display: flex; flex-direction: column; gap: 5px; } }
+  &__sub { margin: 14px 0 6px; font-size: 10.5px; text-transform: uppercase; letter-spacing: .08em; font-weight: 800; opacity: .65; }
+  &__faixas { display: flex; flex-wrap: wrap; gap: 8px; }
+  &__faixa { display: inline-flex; gap: 8px; align-items: baseline; padding: 4px 12px; border-radius: 999px; border: 1px solid transparent; font-size: 12px;
+    &--ok { color: #15803d; background: rgba(22, 163, 74, .14); border-color: rgba(22, 163, 74, .4); }
+    &--alerta { color: #b45309; background: rgba(217, 119, 6, .14); border-color: rgba(217, 119, 6, .4); }
+    &--risco { color: #b91c1c; background: rgba(220, 38, 38, .14); border-color: rgba(220, 38, 38, .4); } }
+  &__pilar { padding: 9px 12px; margin-bottom: 8px; border-radius: 12px; border: 1px solid rgba(148, 163, 184, .35); background: rgba(148, 163, 184, .07);
+    &-top { display: flex; justify-content: space-between; gap: 8px; font-size: 13.5px; span { font-weight: 800; font-variant-numeric: tabular-nums; } }
+    &-leit { font-size: 12px; opacity: .75; }
+    p { font-size: 12.3px; opacity: .9; }
+    &--ok { border-color: rgba(22, 163, 74, .5); } &--alerta { border-color: rgba(217, 119, 6, .55); } &--risco { border-color: rgba(220, 38, 38, .55); } } }
 
 // ── KPIs ──────────────────────────────────────────────────────────────────────
 .ins-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 14px; }
