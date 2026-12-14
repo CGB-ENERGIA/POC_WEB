@@ -6,6 +6,7 @@ import {
   setLiveEmployees,
   type Employee,
 } from "@/data/employees";
+import { useSessionStore } from "@/stores/session";
 
 const CACHE_KEY = "cgb-observers";
 
@@ -41,6 +42,10 @@ export async function refreshObservers(): Promise<void> {
     }));
     setLiveEmployees(list);
     LocalStorage.set(CACHE_KEY, list);
+    // Quem já está identificado no aparelho passa a usar o cadastro atual (base, função etc.).
+    const session = useSessionStore();
+    const atual = list.find((e) => e.matricula === session.matricula);
+    if (atual && session.auditagem) session.login(atual, session.auditagem);
   } catch {
     /* offline: seed/cache */
   }
