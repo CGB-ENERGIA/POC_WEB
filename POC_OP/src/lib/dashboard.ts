@@ -1423,13 +1423,15 @@ export async function editarChecklist(
  * Remove também o registro espelho em user_observations (usado no PWA), que
  * não é apagado em cascata pois não tem FK para checklist_submissions.
  */
-export async function deletarChecklist(id: string, clientId: string | null): Promise<void> {
+/**
+ * Apaga o checklist pela função apagar_checklist do banco (só administradores; guarda uma cópia antes).
+ * Um delete direto na tabela não serve: sem policy de DELETE o banco apaga zero linhas e não devolve erro.
+ */
+export async function deletarChecklist(id: string, _clientId: string | null): Promise<void> {
   invalidarCacheDados();
-  const { error } = await supabase.from("checklist_submissions").delete().eq("id", id);
-  if (error) throw error;
-  if (clientId) {
-    await supabase.from("user_observations").delete().eq("id", clientId);
-  }
+  const { error } = await supabase.rpc("apagar_checklist" as never, { p_id: id } as never);
+  if (error) throw new Error(error.message);
+  invalidarCacheDados();
 }
 
 // ─── Fotos obrigatórias do checklist ─────────────────────────────────────────
