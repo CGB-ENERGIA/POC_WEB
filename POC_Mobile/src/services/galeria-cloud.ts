@@ -52,7 +52,8 @@ export async function cloudListarFotos(matricula: string): Promise<CloudFotoMeta
   if (error || !data) return [];
 
   return data
-    .filter((f) => f.name.endsWith(".jpg"))
+    // arquivo de 0 byte é upload interrompido: apareceria como miniatura quebrada
+    .filter((f) => f.name.endsWith(".jpg") && (f.metadata as unknown as { size?: number } | null)?.size !== 0)
     .map((f) => {
       const id = f.name.replace(".jpg", "");
       // Supabase inclui created_at como ISO 8601

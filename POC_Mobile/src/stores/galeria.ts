@@ -17,6 +17,7 @@ import {
 import { getTrustedTime } from "@/utils/server-time";
 import { dataCorrigidaPelaNuvem } from "@/utils/galeria-datas";
 import { embutirInfoFoto } from "@/utils/foto-info";
+import { fotoAbre } from "@/utils/foto-valida";
 import {
   agoraConfiavel,
   carregarEstadoValidade,
@@ -131,7 +132,10 @@ export const useGaleriaStore = defineStore("galeria", () => {
     try { agora = (await getTrustedTime()).date; } catch { /* sem horário confiável: usa o do aparelho */ }
     const id = `${agora.getTime()}-${Math.random().toString(36).slice(2, 7)}`;
     // A foto leva dentro dela quando foi tirada e o id da galeria: a validade vale também para as cópias nos registros.
-    const comInfo = await embutirInfoFoto(blob, { t: agora.getTime(), g: id }).catch(() => blob);
+    let comInfo = await embutirInfoFoto(blob, { t: agora.getTime(), g: id }).catch(() => blob);
+    if (comInfo !== blob && !(await fotoAbre(comInfo))) comInfo = blob;
+    // Foto que não abre não entra na galeria: apareceria como miniatura quebrada, sem como tirar de novo.
+    if (!(await fotoAbre(comInfo))) throw new Error("A foto não pôde ser lida. Tire de novo.");
     const entry: FotoEntry = {
       id,
       matricula,
@@ -168,6 +172,49 @@ export const useGaleriaStore = defineStore("galeria", () => {
     }
   }
 
+  // ── Miniatura que não abriu ─────────────────────────────
+  const tentativasDeExibir = new Map<string, number>();
+  const ocultas = new Set<string>();
+
+  /**
+   * A imagem não carregou na galeria. Em ordem: tenta exibir de novo (falha passageira); se a cópia do aparelho não abre,
+   * passa a usar a da nuvem; sem cópia que abra, a foto sai da lista (a do aparelho que está ilegível é apagada).
+   * Devolve "refazer" quando a tela deve gerar o endereço da imagem de novo.
+   */
+  async function tratarImagemQuebrada(id: string): Promise<"refazer" | "tratada"> {
+    const idx = fotos.value.findIndex((f) => f.id === id);
+    if (idx === -1) return "tratada";
+    const foto = fotos.value[idx]!;
+
+    if (foto.blob) {
+      const abre = await fotoAbre(foto.blob);
+      if (abre && !tentativasDeExibir.has(id)) {
+        tentativasDeExibir.set(id, 1);
+        return "refazer";
+      }
+      if (foto.cloudUrl) {
+        const soNuvem: FotoEntry = {
+          id: foto.id, matricula: foto.matricula, dataHora: foto.dataHora, tamanho: foto.tamanho, cloudUrl: foto.cloudUrl,
+        };
+        fotos.value[idx] = soNuvem;
+        dbSalvarFoto(soNuvem).catch(() => {/* silencioso */});
+        return "tratada";
+      }
+      if (!abre) {
+        ocultas.add(id);
+        fotos.value.splice(idx, 1);
+        await dbExcluirFoto(id).catch(() => {/* silencioso */});
+      }
+      return "tratada";
+    }
+
+    // Só existe na nuvem. Sem internet a falha é esperada: não esconde.
+    if (typeof navigator !== "undefined" && !navigator.onLine) return "tratada";
+    ocultas.add(id);
+    fotos.value.splice(idx, 1);
+    return "tratada";
+  }
+
   // ── Sincronizar com nuvem (carregar fotos do servidor) ──
   async function sincronizarNuvem(matricula: string) {
     if (sincronizando.value) return;
@@ -198,7 +245,7 @@ export const useGaleriaStore = defineStore("galeria", () => {
       const localIds = new Set(fotos.value.map(f => f.id));
       const novas: FotoEntry[] = [];
       for (const cf of cloudFotos) {
-        if (!localIds.has(cf.id)) {
+        if (!localIds.has(cf.id) && !ocultas.has(cf.id)) {
           novas.push({
             id:        cf.id,
             matricula: cf.matricula,
@@ -276,7 +323,7 @@ export const useGaleriaStore = defineStore("galeria", () => {
   return {
     fotos, carregando, sincronizando,
     carregar, adicionarFoto, excluirFoto, sincronizarNuvem, forcarRecarregar,
-    sincronizarUploadsPendentes, conferirValidade,
+    sincronizarUploadsPendentes, conferirValidade, tratarImagemQuebrada,
     porData, total, tamanhoTotalBytes,
   };
 });

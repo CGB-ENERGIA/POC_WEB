@@ -9,6 +9,7 @@
 import { getTrustedTime } from "@/utils/server-time";
 import { type PhotoStampMeta, desenharCarimboNoCanvas } from "@/utils/photo-stamp";
 import { marcarCameraNativaAberta } from "@/utils/camera-mode";
+import { fotoAbre } from "@/utils/foto-valida";
 import {
   type Marcador, calcularMarcadorComCanvas, embutirMarcador, lerMarcadorDeBlob,
 } from "@/utils/foto-marcador";
@@ -207,6 +208,15 @@ async function carregar(file: Blob): Promise<{ src: CanvasImageSource; w: number
   return { src: img, w: img.naturalWidth, h: img.naturalHeight, fechar: () => URL.revokeObjectURL(url) };
 }
 
+/** JPEG do canvas que abre de verdade. Com o aparelho sem memória o primeiro resultado pode vir inválido: tenta duas vezes. */
+async function gerarJpegValido(canvas: HTMLCanvasElement): Promise<Blob> {
+  for (let tentativa = 0; tentativa < 2; tentativa++) {
+    const blob = await new Promise<Blob | null>((res) => canvas.toBlob((b) => res(b), "image/jpeg", QUALIDADE));
+    if (blob && (await fotoAbre(blob))) return blob;
+  }
+  throw new Error("Falha ao gerar a imagem");
+}
+
 function desenharFaixa(ctx: CanvasRenderingContext2D, largura: number, linhas: string[]) {
   const fs = Math.max(16, Math.round(largura * 0.034));
   const pad = Math.round(fs * 0.6);
@@ -251,10 +261,9 @@ export function redimensionarParaBlob(file: File): Promise<Blob> {
         if (!ctx) { fechar(); reject(new Error("Canvas indisponível")); return; }
         ctx.drawImage(src, 0, 0, cw, ch);
         fechar();
-        canvas.toBlob((blob) => {
-          if (blob) resolve(blob);
-          else reject(new Error("Falha ao gerar Blob"));
-        }, "image/jpeg", QUALIDADE);
+        const blob = await gerarJpegValido(canvas);
+        canvas.width = 0; canvas.height = 0; // devolve a memória do canvas ao aparelho
+        resolve(blob);
       } catch (err) {
         reject(err);
       }
@@ -309,12 +318,12 @@ export function processarFotoComCarimbo(
           }
           // Carimbo de auditoria no mesmo canvas (sem segunda alocação)
           desenharCarimboNoCanvas(ctx, cw, ch, stamp);
-          canvas.toBlob((blob) => {
-            if (!blob) { reject(new Error("Falha ao gerar Blob da imagem")); return; }
-            if (!marcador) { resolve(blob); return; }
-            const m = marcador;
-            embutirMarcador(blob, { c: m.s.slice(0, 6).toUpperCase(), s: m.s, d: m.d }).then(resolve, () => resolve(blob));
-          }, "image/jpeg", QUALIDADE);
+          const blob = await gerarJpegValido(canvas);
+          // O Safari do iPhone limita a memória de todos os canvas juntos e, passando disso, gera imagem vazia
+          canvas.width = 0; canvas.height = 0;
+          if (!marcador) { resolve(blob); return; }
+          const m = marcador;
+          embutirMarcador(blob, { c: m.s.slice(0, 6).toUpperCase(), s: m.s, d: m.d }).then(resolve, () => resolve(blob));
         } finally {
           release();
         }

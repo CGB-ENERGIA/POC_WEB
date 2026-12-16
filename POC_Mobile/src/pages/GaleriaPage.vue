@@ -87,6 +87,7 @@
               class="gl-thumb"
               alt="Foto"
               loading="lazy"
+              @error="aoFalharImagem(foto)"
             />
             <div class="gl-thumb__time">{{ formatarHora(foto.dataHora) }}</div>
 
@@ -222,7 +223,16 @@ onMounted(async () => {
 // ── Object URL pool ──────────────────────────────────
 const urlPool = new Map<string, string>();
 
+// Muda quando uma miniatura falha por motivo passageiro: faz a tela pedir o endereço da imagem de novo.
+const versaoUrls = ref(0);
+
+async function aoFalharImagem(foto: FotoEntry) {
+  revokeOne(foto.id);
+  if ((await galeria.tratarImagemQuebrada(foto.id)) === "refazer") versaoUrls.value++;
+}
+
 function getUrl(id: string, blob: Blob | undefined, cloudUrl: string | null): string {
+  void versaoUrls.value;
   if (blob) {
     if (!urlPool.has(id)) urlPool.set(id, URL.createObjectURL(blob));
     return urlPool.get(id)!;
